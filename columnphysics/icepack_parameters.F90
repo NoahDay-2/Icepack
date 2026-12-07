@@ -341,6 +341,12 @@
       real (kind=dbl_kind), public :: &
          floediam  = 300.0_dbl_kind   ! effective floe diameter for lateral melt (m)
 
+      real (kind=dbl_kind), public :: &
+         floediam_export = -c1        ! if > 0, hold the floe diameter exported to the
+                                      ! wave model at this value (m) while the prognostic
+                                      ! FSD keeps evolving and driving all ice-side
+                                      ! processes; <= 0 exports the FSD-derived diameter
+
       logical (kind=log_kind), public :: &
          wave_spec = .false., &       ! if true, use wave forcing
          wave_dep_welding = .false. ! if true, limit welding by waves
@@ -582,7 +588,7 @@
       subroutine icepack_init_parameters(   &
          argcheck_in, puny_in, bignum_in, pi_in, secday_in, &
          rhos_in, rhoi_in, rhow_in, cp_air_in, emissivity_in, &
-         cp_ice_in, cp_ocn_in, hfrazilmin_in, floediam_in, &
+         cp_ice_in, cp_ocn_in, hfrazilmin_in, floediam_in, floediam_export_in, &
          depressT_in, dragio_in, thickness_ocn_layer1_in, iceruf_ocn_in, &
          albocn_in, gravit_in, viscosity_dyn_in, tscale_pnd_drain_in, &
          Tocnfrz_in, rhofresh_in, zvir_in, vonkar_in, cp_wv_in, &
@@ -697,6 +703,7 @@
 
       real (kind=dbl_kind), intent(in), optional :: &
          floediam_in,   & ! effective floe diameter for lateral melt (m)
+         floediam_export_in, & ! fixed floe diameter exported to the wave model (m)
          hfrazilmin_in, & ! min thickness of new frazil ice (m)
          cp_ice_in,     & ! specific heat of fresh ice (J/kg/K)
          cp_ocn_in,     & ! specific heat of ocn    (J/kg/K)
@@ -1161,6 +1168,7 @@
       if (present(cp_air_in)            ) cp_air           = cp_air_in
       if (present(emissivity_in)        ) emissivity       = emissivity_in
       if (present(floediam_in)          ) floediam         = floediam_in
+      if (present(floediam_export_in)   ) floediam_export  = floediam_export_in
       if (present(hfrazilmin_in)        ) hfrazilmin       = hfrazilmin_in
       if (present(cp_ice_in)            ) cp_ice           = cp_ice_in
       if (present(cp_ocn_in)            ) cp_ocn           = cp_ocn_in
@@ -1619,7 +1627,7 @@
          p2_out, p4_out, p5_out, p6_out, p05_out, p15_out, p25_out, p75_out, &
          p333_out, p666_out, spval_const_out, pih_out, piq_out, pi2_out, &
          rhos_out, rhoi_out, rhow_out, cp_air_out, emissivity_out, &
-         cp_ice_out, cp_ocn_out, hfrazilmin_out, floediam_out, &
+         cp_ice_out, cp_ocn_out, hfrazilmin_out, floediam_out, floediam_export_out, &
          depressT_out, dragio_out, thickness_ocn_layer1_out, iceruf_ocn_out, &
          albocn_out, gravit_out, viscosity_dyn_out, tscale_pnd_drain_out, &
          Tocnfrz_out, rhofresh_out, zvir_out, vonkar_out, cp_wv_out, &
@@ -1741,6 +1749,7 @@
 
       real (kind=dbl_kind), intent(out), optional :: &
          floediam_out,   & ! effective floe diameter for lateral melt (m)
+         floediam_export_out, & ! fixed floe diameter exported to the wave model (m)
          hfrazilmin_out, & ! min thickness of new frazil ice (m)
          cp_ice_out,     & ! specific heat of fresh ice (J/kg/K)
          cp_ocn_out,     & ! specific heat of ocn    (J/kg/K)
@@ -2239,6 +2248,7 @@
       if (present(cp_air_out)            ) cp_air_out       = cp_air
       if (present(emissivity_out)        ) emissivity_out   = emissivity
       if (present(floediam_out)          ) floediam_out     = floediam
+      if (present(floediam_export_out)   ) floediam_export_out = floediam_export
       if (present(hfrazilmin_out)        ) hfrazilmin_out   = hfrazilmin
       if (present(cp_ice_out)            ) cp_ice_out       = cp_ice
       if (present(cp_ocn_out)            ) cp_ocn_out       = cp_ocn
@@ -2664,6 +2674,7 @@
         write(iounit,*) "  kitd       = ", kitd
         write(iounit,*) "  kcatbound  = ", kcatbound
         write(iounit,*) "  floeshape  = ", floeshape
+        write(iounit,*) "  floediam_export = ", floediam_export
         write(iounit,*) "  c_weld     = ", c_weld
         write(iounit,*) "  weld_conc_exponent = ", weld_conc_exponent
         write(iounit,*) "  wavefrac_min_sig_ht   = ", wavefrac_min_sig_ht
