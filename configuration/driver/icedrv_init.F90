@@ -103,7 +103,7 @@
          a_rapid_mode, Rac_rapid_mode, aspect_rapid_mode, dSdt_slow_mode, &
          phi_c_slow_mode, phi_i_mushy, kalg, emissivity, floediam, c_weld, &
          wavefrac_min_sig_ht, critical_strain, critical_probability, mean_ln_slope, &
-         var_ln_const, hfrazilmin, &
+         var_ln_const, icdr_timescale, hfrazilmin, &
          rsnw_fall, rsnw_tmax, rhosnew, rhosmin, rhosmax, &
          windmin, drhosdwind, snwlvlfac, snw_growth_wet, drsnw_min, snwliq_max
 
@@ -163,7 +163,7 @@
         a_rapid_mode,   Rac_rapid_mode,  aspect_rapid_mode,             &
         dSdt_slow_mode, phi_c_slow_mode, phi_i_mushy,                   &
         floediam,       c_weld,         wavefrac_min_sig_ht,              &
-        critical_strain, critical_probability, mean_ln_slope, var_ln_const, &
+        critical_strain, critical_probability, mean_ln_slope, var_ln_const, icdr_timescale, &
         hfrazilmin,      weld_method,     wave_dep_welding,                &
         Tliquidus_max,   hi_min,                                          &
         tscale_pnd_drain
@@ -251,6 +251,7 @@
            critical_strain_out=critical_strain, &
            critical_probability_out=critical_probability, &
            mean_ln_slope_out=mean_ln_slope, var_ln_const_out=var_ln_const, &
+           icdr_timescale_out=icdr_timescale, &
            weld_method_out=weld_method, wave_dep_welding_out=wave_dep_welding, &
            hfrazilmin_out=hfrazilmin, &
            update_ocn_f_out = update_ocn_f, cpl_frazil_out = cpl_frazil, &
@@ -1070,6 +1071,7 @@
            critical_strain_in=critical_strain, &
            critical_probability_in=critical_probability, &
            mean_ln_slope_in=mean_ln_slope, var_ln_const_in=var_ln_const, &
+           icdr_timescale_in=icdr_timescale, &
            weld_method_in=weld_method, wave_dep_welding_in=wave_dep_welding, &
            hfrazilmin_in=hfrazilmin, &
            ktherm_in=ktherm, calc_Tsfc_in=calc_Tsfc, &

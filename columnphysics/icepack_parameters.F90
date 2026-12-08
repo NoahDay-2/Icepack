@@ -332,11 +332,12 @@
                                      ! Roach, Smith & Dean (2018). See doc for details.
 
       real (kind=dbl_kind), public :: &
-         wavefrac_min_sig_ht  = 0.001_dbl_kind,  & ! minimum wave height for wave fracture (m)
-         critical_strain      = 4.99e-5_dbl_kind,& ! critical strain threshold
-         critical_probability = 0.37_dbl_kind,   & ! breaking probability threshold
-         mean_ln_slope        = 0.5_dbl_kind,    & ! fitted slope of lognormal mean
-         var_ln_const         = 14.020389_dbl_kind ! fitted lognormal variance (m^2)
+         wavefrac_min_sig_ht  = 0.001_dbl_kind,  & ! minimum wave height for surface reconstruction (m)
+         critical_strain      = 3.00e-5_dbl_kind,& ! critical strain threshold
+         critical_probability = 0.57_dbl_kind,   & ! breaking probability threshold
+         mean_ln_slope        = 0.5_dbl_kind,    & ! legacy ICDR input, retained for compatibility
+         var_ln_const         = 14.020389_dbl_kind, & ! legacy ICDR input, retained for compatibility
+         icdr_timescale       = 3600.0_dbl_kind ! seconds per unit of ICDR breakup exposure
 
       real (kind=dbl_kind), public :: &
          floediam  = 300.0_dbl_kind   ! effective floe diameter for lateral melt (m)
@@ -667,7 +668,8 @@
          ratio_C2N_diatoms_in, ratio_C2N_sp_in, ratio_C2N_phaeo_in, &
          ratio_chl2N_diatoms_in, ratio_chl2N_sp_in, ratio_chl2N_phaeo_in, &
          F_abs_chl_diatoms_in, F_abs_chl_sp_in, F_abs_chl_phaeo_in, &
-         ratio_C2N_proteins_in )
+         ratio_C2N_proteins_in, &
+         icdr_timescale_in)
 
       !-----------------------------------------------------------------
       ! control settings
@@ -908,11 +910,12 @@
          floeshape_in, &      ! constant from Rothrock 1984 (unitless)
          c_weld_in, &         ! welding proportionality constant (m^-2 s^-1)
          weld_conc_exponent_in, & ! exponent of aice in the welding rate
-         wavefrac_min_sig_ht_in, & ! minimum wave height for wave fracture (m)
+         wavefrac_min_sig_ht_in, & ! minimum wave height for surface reconstruction (m)
          critical_strain_in, & ! critical strain threshold
          critical_probability_in, & ! breaking probability threshold
-         mean_ln_slope_in, &  ! fitted slope of lognormal mean
-         var_ln_const_in      ! fitted lognormal variance (m^2)
+         mean_ln_slope_in, &  ! legacy ICDR input, retained for compatibility
+         var_ln_const_in, & ! legacy ICDR input, retained for compatibility
+         icdr_timescale_in       ! seconds per unit of ICDR breakup exposure
 
       logical (kind=log_kind), intent(in), optional :: &
          wave_spec_in, &              ! if true, use wave forcing
@@ -1278,6 +1281,7 @@
       if (present(critical_probability_in)) critical_probability = critical_probability_in
       if (present(mean_ln_slope_in)     ) mean_ln_slope   = mean_ln_slope_in
       if (present(var_ln_const_in)      ) var_ln_const    = var_ln_const_in
+      if (present(icdr_timescale_in)) icdr_timescale = icdr_timescale_in
       if (present(weld_method_in)       ) weld_method     = weld_method_in
       if (present(wave_spec_in)         ) wave_spec        = wave_spec_in
       if (present(wave_dep_welding_in)) wave_dep_welding = wave_dep_welding_in
@@ -1704,7 +1708,8 @@
          ratio_C2N_diatoms_out, ratio_C2N_sp_out, ratio_C2N_phaeo_out, &
          ratio_chl2N_diatoms_out, ratio_chl2N_sp_out, ratio_chl2N_phaeo_out, &
          F_abs_chl_diatoms_out, F_abs_chl_sp_out, F_abs_chl_phaeo_out, &
-         ratio_C2N_proteins_out )
+         ratio_C2N_proteins_out, &
+         icdr_timescale_out)
 
       !-----------------------------------------------------------------
       ! control settings
@@ -1956,11 +1961,12 @@
          floeshape_out, &     ! constant from Rothrock 1984 (unitless)
          c_weld_out, &        ! welding proportionality constant (m^-2 s^-1)
          weld_conc_exponent_out, & ! exponent of aice in the welding rate
-         wavefrac_min_sig_ht_out, & ! minimum wave height for wave fracture (m)
+         wavefrac_min_sig_ht_out, & ! minimum wave height for surface reconstruction (m)
          critical_strain_out, & ! critical strain threshold
          critical_probability_out, & ! breaking probability threshold
-         mean_ln_slope_out, &  ! fitted slope of lognormal mean
-         var_ln_const_out      ! fitted lognormal variance (m^2)
+         mean_ln_slope_out, &  ! legacy ICDR input, retained for compatibility
+         var_ln_const_out, & ! legacy ICDR input, retained for compatibility
+         icdr_timescale_out       ! seconds per unit of ICDR breakup exposure
 
       logical (kind=log_kind), intent(out), optional :: &
          wave_spec_out, &             ! if true, use wave forcing
@@ -2358,6 +2364,7 @@
       if (present(critical_probability_out)) critical_probability_out = critical_probability
       if (present(mean_ln_slope_out)   ) mean_ln_slope_out = mean_ln_slope
       if (present(var_ln_const_out)    ) var_ln_const_out = var_ln_const
+      if (present(icdr_timescale_out)) icdr_timescale_out = icdr_timescale
       if (present(weld_method_out)       ) weld_method_out = weld_method
       if (present(wave_spec_out)         ) wave_spec_out    = wave_spec
       if (present(wave_dep_welding_out)) wave_dep_welding_out = wave_dep_welding
@@ -2682,6 +2689,7 @@
         write(iounit,*) "  critical_probability  = ", critical_probability
         write(iounit,*) "  mean_ln_slope         = ", mean_ln_slope
         write(iounit,*) "  var_ln_const          = ", var_ln_const
+        write(iounit,*) "  icdr_timescale        = ", icdr_timescale
         write(iounit,*) "  weld_method = ", trim(weld_method)
         write(iounit,*) "  wave_spec  = ", wave_spec
         write(iounit,*) "  wave_dep_welding = ", wave_dep_welding

@@ -33,7 +33,7 @@
       use icepack_parameters, only: bignum, puny, gravit, pi, rhow, rhoi
       use icepack_parameters, only: wave_spec_type, wave_height_type
       use icepack_parameters, only: wavefrac_min_sig_ht, critical_strain, &
-         critical_probability, mean_ln_slope, var_ln_const
+         critical_probability, icdr_timescale
       use icepack_tracers, only: nt_fsd, ncat, nfsd
       use icepack_warnings, only: warnstr, icepack_warnings_add
       use icepack_warnings, only: icepack_warnings_setabort,  icepack_warnings_aborted
@@ -132,7 +132,7 @@
 !
 !  authors: 2017 Lettie Roach, NIWA/VUW
 !
-      function get_dafsd_wave(afsd_init, fracture_hist, frac) &
+      function get_dafsd_wave(afsd_init, fracture_hist, frac, breakable) &
                               result(d_afsd)
 
       real (kind=dbl_kind), dimension (:), intent(in) :: &
@@ -140,6 +140,9 @@
 
       real (kind=dbl_kind), dimension (:,:), intent(in) :: &
          frac
+
+      logical (kind=log_kind), dimension (:), intent(in), optional :: &
+         breakable     ! parent floe size categories allowed to fracture
 
       ! output
       real (kind=dbl_kind), dimension (nfsd) :: &
@@ -157,6 +160,9 @@
          ! fracture_hist is already normalized
          omega(k) = afsd_init(k)*SUM(fracture_hist(1:k-1))
       end do
+      if (present(breakable)) then
+         where (.not. breakable) omega = c0
+      endif
 
       loss = omega
 
@@ -224,7 +230,8 @@
       ! local variables
       integer (kind=int_kind) :: &
          n, k,  &
-         nsubt ! number of subcycles
+         nsubt, & ! number of subcycles
+         max_nsubt ! number of subcycles before warning
 
       real (kind=dbl_kind), dimension (nfsd, nfsd) :: &
          frac
@@ -242,7 +249,14 @@
          d_afsd_tmp       ! change
 
       real (kind=dbl_kind) :: &
-           local_sig_ht
+           local_sig_ht, &
+           diameter_limit   ! ICDR: parents at or below this diameter do not break (m)
+
+      logical (kind=log_kind), dimension (nfsd) :: &
+         breakable        ! parent floe size categories allowed to fracture
+
+      real (kind=dbl_kind), parameter :: &
+         icdr_max_subexposure = 0.1_dbl_kind ! ICDR: largest sub-step, in units of breakup exposure
 
       character(len=*),parameter :: &
          subname='(icepack_step_wavefracture)'
@@ -267,6 +281,10 @@
             call icepack_warnings_add(subname//&
             ' ERROR: wave_height_type=coupled but no wave height data found')
             call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+            return
+         else
+            ! Derive significant wave height from the displacement variance.
+            local_sig_ht = c4 * sqrt(max(c0, sum(wave_spectrum * dwavefreq)))
          endif
 
       ! do not try to fracture for minimal ice concentration or zero wave spectrum
@@ -277,10 +295,21 @@
          hbar = vice / aice
 
          ! calculate fracture histogram
+         breakable(:) = .true.
+         max_nsubt = 100
          if (trim(wave_spec_type) .eq. 'icdr') then
+            if (icdr_timescale <= c0) then
+               call icepack_warnings_add(subname//' ERROR: icdr_timescale must be positive')
+               call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+               return
+            endif
             call wave_frac_lognormal(nfreq, wave_spec_type, &
                            wavefreq, dwavefreq, &
-                           hbar, wave_spectrum, fracture_hist)
+                           hbar, wave_spectrum, fracture_hist, diameter_limit)
+            ! parents no larger than the daughter limit do not break further
+            breakable(:) = c2*floe_rad_c(:) > diameter_limit
+            ! sub-steps are capped, so allow for their expected number
+            max_nsubt = 100 + ceiling(dt / (icdr_max_subexposure*icdr_timescale))
          else
             call wave_frac(nfreq, &
                            wavefreq, dwavefreq, &
@@ -325,10 +354,14 @@
                      if (afsd_tmp(1).ge.c1-puny) EXIT
 
                      ! calculate d_afsd using current afstd
-                     d_afsd_tmp = get_dafsd_wave(afsd_tmp, fracture_hist, frac)
+                     d_afsd_tmp = get_dafsd_wave(afsd_tmp, fracture_hist, frac, breakable)
+                     ! ICDR rates are per unit of breakup exposure (icdr_timescale seconds)
+                     if (trim(wave_spec_type) .eq. 'icdr') d_afsd_tmp = d_afsd_tmp / icdr_timescale
+                     ! nothing left that can break, for example below the ICDR limit
+                     if (ALL(d_afsd_tmp == c0)) EXIT
 
                      ! check in case wave fracture struggles to converge
-                     if (nsubt>100) then
+                     if (nsubt>max_nsubt) then
                         write(warnstr,*) subname, &
                           'warning: step_wavefracture struggling to converge'
                         call icepack_warnings_add(warnstr)
@@ -337,6 +370,13 @@
                      ! required timestep
                      subdt = get_subdt_fsd(afsd_tmp, d_afsd_tmp)
                      subdt = MIN(subdt, dt)
+                     ! cap ICDR sub-steps for accuracy and end exactly at dt
+                     if (trim(wave_spec_type) .eq. 'icdr') &
+                        subdt = MIN(subdt, icdr_max_subexposure*icdr_timescale, dt - elapsed_t)
+                     ! a category holding all the ice gives a zero sub-step, so stop
+                     if (trim(wave_spec_type) .eq. 'icdr') then
+                        if (MAXVAL(afsd_tmp) >= c1-puny .or. subdt <= c0) EXIT
+                     endif
 
                      ! update afsd
                      afsd_tmp = afsd_tmp + subdt * d_afsd_tmp(:)
@@ -734,7 +774,10 @@
 ! Note: The lognormal parametersation was fit from offline simulations of
 !       the Horvat and Tziperman (2015) breakup model but with the 
 !       ice-covered dispersion relation (rather than the open water).
-!       Fitted slope estimate for mean
+!       The mean and coefficient of variation of daughter diameter depend
+!       on the strain-weighted wavelength and on the ratio of significant
+!       strain to its critical value. Daughters below the second floe size
+!       category are discarded and the upper tail goes into the last one.
 !
 !  References:
 !
@@ -755,7 +798,7 @@
 
       subroutine wave_frac_lognormal(nfreq, wave_spec_type, &
                            wavefreq, dwavefreq, &
-                           hbar, spec_efreq, frac_local)
+                           hbar, spec_efreq, frac_local, diameter_limit)
 
       integer (kind=int_kind), intent(in) :: &
          nfreq         ! number of wave frequency categories
@@ -774,6 +817,9 @@
       real (kind=dbl_kind), dimension (nfsd), intent(out) :: &
          frac_local    ! fracturing histogram
 
+      real (kind=dbl_kind), intent(out), optional :: &
+         diameter_limit ! 90th percentile of daughter diameter (m); smaller parents do not break
+
       ! local variables
 
       integer (kind=int_kind) :: j, k, iter, loop_max_iter
@@ -787,8 +833,8 @@
          prob_sig_strain,         & ! Probability of strain exceeding breaking strain
          omega,                   & ! Angular frequency (rad/s)
          k_wtr,                   & ! Wavenumber in water (1/m)
-         T_peak,                  & ! Peak period [s]
-         lam_peak,                & ! Peak wavelength [m]
+         lam_strain,              & ! Strain-weighted wavelength [m]
+         forcing,                 & ! Significant strain / critical significant strain
          flexural_rigidity,        & ! Flexural rigidity term of dispersion relation
          mass_loading,            & ! Gravity term of dispersion relation
          L,                       & ! Length scale for non-dimensionalising dispersion relation
@@ -797,14 +843,30 @@
          f_disp,                  & ! Dispersion relation function
          df_disp,                 & ! Derivative of dispersion relation function
          mean_rad,                & ! Mean of floe radii
+         cv,                      & ! Coefficient of variation of floe radii
+         lower, upper,            & ! Scaled normal deviates at bin edges
          var_rad,                 & ! Variance of floe radii 
          mu_ln,                   & ! Scale parameter for log-normal distribution
          sigma_ln,                & ! Spread parameter for log-normal distribution 
          sigma2_ln                  ! Variance parameter for log-normal distribution 
 
       real (kind=dbl_kind), parameter :: &
-         youngs_modulus = 5.5e9,      & ! Young's modulus (Williams et al., 2013b)
-         poisson_ratio = 0.3            ! Poisson's ratio (Williams et al., 2013b)
+         youngs_modulus = 5.5e9_dbl_kind, & ! Young's modulus (Williams et al., 2013b)
+         poisson_ratio = 0.3_dbl_kind       ! Poisson's ratio (Williams et al., 2013b)
+
+      ! Coefficients fitted to offline HT15 results. The mean intercept
+      ! is fixed at zero and the low-forcing CV is fixed at one.
+      real (kind=dbl_kind), parameter :: &
+         a_mean = 0.5339650042369873_dbl_kind, & ! strong-forcing mean / strain wavelength
+         c_mean = 19.576419439062704_dbl_kind, & ! amplitude of near-onset mean correction
+         p_mean = 3.8398489255836954_dbl_kind, & ! decay exponent of mean correction
+         cv_inf = 0.3829872764530191_dbl_kind, & ! strong-forcing CV
+         r_half = 3.6750547691612505_dbl_kind, & ! forcing at midpoint of CV transition
+         hill_n = 5.990822253635682_dbl_kind,  & ! steepness of CV transition
+         limit_z = 1.2815515655446004_dbl_kind   ! standard normal deviate of the breakup limit (90th percentile)
+
+      integer (kind=int_kind), parameter :: &
+         first_daughter_bin = 2     ! first floe size category retained by the fit
 
                                         
 
@@ -840,8 +902,9 @@
          ! Find the roots of the dispersion relation
          L = (flexural_rigidity / (rhow * omega**2))**0.2d0
          del = gravit / (L * omega**2) - mass_loading / L
-         ! Newton-Raphson root finding for tolerance 1e-6 and max 50 iterations
-         k_dimless = newton_root_dimless(k_wtr*L, del, 1.0d-6, 50)
+         ! Newton-Raphson root finding, bracketed to the positive root
+         k_dimless = newton_root_dimless(k_wtr*L, del, 1.0d-13, 75)
+         if (icepack_warnings_aborted(subname)) return
          k_ice(j) = k_dimless / L
          lam_ice (j) = c2*pi / k_ice(j) ! Wavelength in ice
 
@@ -850,22 +913,26 @@
          E_ice (j) = (hbar/c2) * k_ice (j) **2 
       end do
 
-      ! Variance of strain field (eq. 9 of Williamset al., 2013a)
-      strain_variance = SQRT( SUM( E_ice(:)**2 * spec_efreq(:)*dwavefreq(:) ) )
-      
-      ! Probability of strain exceeding breaking strain (eq. 10 of Williamset al., 2013a)
-      prob_sig_strain = EXP( -critical_strain / (c2*strain_variance) )
-
       ! Initialise
       frac_local(:) = c0
+      if (present(diameter_limit)) diameter_limit = c0
 
-      
-      T_peak = 1/wavefreq(MAXLOC(spec_efreq, DIM=1))
-      lam_peak = lam_ice(MAXLOC(spec_efreq, DIM=1))
+      ! Variance of strain field (eq. 9 of Williamset al., 2013a)
+      strain_variance = SUM( E_ice(:)**2 * spec_efreq(:)*dwavefreq(:) )
+      if (strain_variance <= c0) return
+
+      ! Probability of strain exceeding breaking strain (eq. 10 of Williamset al., 2013a)
+      prob_sig_strain = EXP( -critical_strain**2 / (c2*strain_variance) )
+
+      ! Strain-weighted wavelength, and significant strain relative to the
+      ! critical significant strain implied by critical_probability
+      lam_strain = SUM( E_ice(:)**2 * spec_efreq(:)*dwavefreq(:) * lam_ice(:) ) / strain_variance
+      forcing = c2*SQRT(strain_variance) / (critical_strain*SQRT(-c2/log(critical_probability)))
 
       ! Convert floe diameter moments to radius moments: r = D / 2
-      mean_rad = (mean_ln_slope * lam_peak) / c2
-      var_rad  = var_ln_const / c4
+      mean_rad = a_mean * lam_strain * (c1 + c_mean * forcing**(-p_mean)) / c2
+      cv       = cv_inf + (c1 - cv_inf) / (c1 + (forcing / r_half)**hill_n)
+      var_rad  = (cv * mean_rad)**2
 
       sigma2_ln = log(1.0 + var_rad / mean_rad**2)
       sigma_ln  = sqrt(sigma2_ln)
@@ -873,14 +940,24 @@
       
       if (prob_sig_strain > critical_probability) then
         
-         do k = 1, nfsd
-            ! Number PDF
-            nfsd_tmp(k) = c1 / (floe_rad_c(k) * sigma_ln * sqrt(c2 * pi)) * &
-                   exp( - (log(floe_rad_c(k)) - mu_ln)**2 / (c2 * sigma_ln**2) )
-             
-            ! Number PMF = PDF * delta r (nfsd_tmp = afsd_tmp/floe_area_c from welding code)
-            nfsd_tmp(k) = nfsd_tmp(k) * floe_binwidth(k)
+         ! Daughter diameter below which floes do not break further
+         if (present(diameter_limit)) diameter_limit = c2 * exp(mu_ln + limit_z * sigma_ln)
+
+         ! Number PMF, integrating the PDF over each bin. The survival
+         ! function avoids cancellation in the upper tail.
+         nfsd_tmp(:) = c0
+         lower = (log(floe_rad_l(first_daughter_bin)) - mu_ln) / (sqrt(c2) * sigma_ln)
+         do k = first_daughter_bin, nfsd - 1
+            upper = (log(floe_rad_h(k)) - mu_ln) / (sqrt(c2) * sigma_ln)
+            if (lower >= c0) then
+               nfsd_tmp(k) = p5 * (erfc(lower) - erfc(upper))
+            else
+               nfsd_tmp(k) = p5 * (erfc(-upper) - erfc(-lower))
+            endif
+            lower = upper
          enddo
+         ! Collect overflow in the last bin. Only strictly smaller bins can receive area.
+         nfsd_tmp(nfsd) = p5 * erfc(lower)
 
          ! normalize
          if (SUM(nfsd_tmp) > puny) nfsd_tmp(:) = nfsd_tmp(:) / SUM(nfsd_tmp(:))
@@ -901,11 +978,10 @@
             print *, 'critical_probability = ', critical_probability
             print *, 'wave_sig_ht = ', c2*SQRT(SUM(spec_efreq(:)*dwavefreq(:)))
             print *, 'hbar = ', hbar
-            print *, 'lambda_p = ', lam_peak
-            print *, 'T_peak = ', T_peak
+            print *, 'lambda_strain = ', lam_strain
+            print *, 'forcing = ', forcing
             print *, 'mean_rad = ', mean_rad
             print *, 'mu_ln = ', mu_ln
-            print *, 'characteristic_diameter = ', characteristic_diameter
             print *, 'frac_local = ', frac_local
             
             write(warnstr,*) subname,'DEBUG: wave_frac_lognormal'
@@ -955,36 +1031,44 @@
          !-------------------------------------------------------------
          !  Newton-Raphson root finder for the dispersion relation
          !  Williams et al., (2013)
+         !  The equation has one positive root. Newton steps are kept inside
+         !  a bracket around it, with bisection when a step would leave it.
          function newton_root_dimless(k0, del, tol, maxiter) result(root)
             implicit none
             real(dbl_kind), intent(in) :: k0, del, tol
             integer, intent(in) :: maxiter
-            real(dbl_kind) :: root, k, k_new, f, df
+            real(dbl_kind) :: root, k, k_new, f, df, k_lo, k_hi
             integer :: iter
 
-            k = k0
+            k_lo = c0
+            k_hi = max(c1, abs(min(c0, del))**0.25_dbl_kind + c1)
+            k = min(max(k0, puny), k_hi)
 
             do iter = 1, maxiter
                f  = k**5 + del*k - 1.0d0
                df = 5.0d0*k**4 + del
 
-               if (abs(df) < puny) then
-                     print *, 'WARNING: derivative too small'
+               if (abs(f) < tol) then
                      root = k
                      return
                end if
 
-               k_new = k - f/df
+               if (f > c0) then
+                     k_hi = k
+               else
+                     k_lo = k
+               end if
 
-               if (abs(k_new - k) < tol) then
-                     root = k_new
-                     return
+               k_new = p5 * (k_lo + k_hi)
+               if (df > c0) then
+                     if (k - f/df > k_lo .and. k - f/df < k_hi) k_new = k - f/df
                end if
 
                k = k_new
             end do
 
-            print *, 'WARNING: Newton did not converge'
+            call icepack_warnings_add(subname//' ERROR: ice dispersion solver did not converge')
+            call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
             root = k
          end function
 
