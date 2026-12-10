@@ -333,7 +333,7 @@
 
       real (kind=dbl_kind), public :: &
          wavefrac_min_sig_ht  = 0.001_dbl_kind,  & ! minimum wave height for surface reconstruction (m)
-         critical_strain      = 3.00e-5_dbl_kind,& ! critical strain threshold
+         critical_strain      = 4.99e-5_dbl_kind,& ! critical strain threshold (Williams et al., 2013b)
          critical_probability = 0.57_dbl_kind,   & ! breaking probability threshold
          mean_ln_slope        = 0.5_dbl_kind,    & ! legacy ICDR input, retained for compatibility
          var_ln_const         = 14.020389_dbl_kind, & ! legacy ICDR input, retained for compatibility

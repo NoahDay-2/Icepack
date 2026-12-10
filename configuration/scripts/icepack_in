@@ -59,7 +59,7 @@
     floediam          = 300.0d0
     c_weld            = 1.0e-6
     wavefrac_min_sig_ht = 0.001
-    critical_strain    = 3.00e-5
+    critical_strain    = 4.99e-5
     critical_probability = 0.57
     ! One unit of breakup exposure per hour; with the D90 breakup limit the
     ! resulting FSD is insensitive to this value
