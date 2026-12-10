@@ -326,10 +326,7 @@
          floeshape = 0.66_dbl_kind, & ! constant from Rothrock 1984 (unitless)
          c_weld    = 1.0e-6_dbl_kind ! welding proportionality constant (m^-2 s^-1)
       real (kind=dbl_kind), public :: &
-         weld_conc_exponent = c1     ! exponent of ice concentration in the floe welding
-                                     ! rate. 1 reproduces the historical Icepack behaviour;
-                                     ! 2 gives the dN/dt = -(c_weld/2)*aice^2 law of
-                                     ! Roach, Smith & Dean (2018). See doc for details.
+         weld_conc_exponent = c1     ! exponent of ice concentration in the floe welding rate
 
       real (kind=dbl_kind), public :: &
          wavefrac_min_sig_ht  = 0.001_dbl_kind,  & ! minimum wave height for surface reconstruction (m)

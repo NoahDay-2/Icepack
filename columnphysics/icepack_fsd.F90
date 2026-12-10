@@ -870,18 +870,6 @@
 !  in total floe number. See Roach, Smith & Dean (2018).
 !
 !  The dependence on ice concentration is controlled by weld_conc_exponent.
-!  Roach, Smith & Dean (2018) eq. 6 gives dN/dt = -(c_weld/2)*aice^2, the square
-!  arising because the geometric probability of overlap is the product of two
-!  area fractions, and their Fig. 9 regresses observed welds per unit area
-!  against aice^2 (R^2 = 0.51, p < 1%). Since afsd is normalised to sum to one
-!  over the ice area, the ocean-area fraction in a bin is aice*afsd, so the
-!  product of two such fractions carries aice^2.
-!  Historically this routine applied a single factor of aicen, making the
-!  welding rate linear in concentration. weld_conc_exponent = 1 reproduces that
-!  behaviour exactly (the default, for backward compatibility);
-!  weld_conc_exponent = 2 recovers the published law. The two agree at aice = 1
-!  and diverge as 1/aice below it, i.e. most strongly in the marginal ice zone.
-!
 !
 !  authors: Lettie Roach, NIWA/VUW
 !
@@ -995,9 +983,7 @@
              (aicen(n) > aminweld) .and. &         ! low concentrations unlikely to weld
              (SUM(afsdn(1:nfsd-1,n)) > puny)) then ! some ice in nfsd-1 categories
 
-            ! Concentration dependence of the welding rate. See the header comment:
-            ! weld_conc_exponent = 1 is the historical behaviour, 2 is the
-            ! dN/dt = -(c_weld/2)*aice^2 law of Roach, Smith & Dean (2018).
+            ! Concentration dependence of the welding rate
             aice_fac = aicen(n)**weld_conc_exponent
 
             afsd_init(:) = afsdn(:,n)     ! save initial values
