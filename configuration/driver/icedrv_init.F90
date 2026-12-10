@@ -102,7 +102,7 @@
          apnd_sl, tscale_pnd_drain, itd_area_min, itd_mass_min, &
          a_rapid_mode, Rac_rapid_mode, aspect_rapid_mode, dSdt_slow_mode, &
          phi_c_slow_mode, phi_i_mushy, kalg, emissivity, floediam, c_weld, &
-         wavefrac_min_sig_ht, critical_strain, critical_probability, mean_ln_slope, &
+         wavefrac_min_sig_ht, straincrit, critical_strain, critical_probability, mean_ln_slope, &
          var_ln_const, icdr_timescale, hfrazilmin, &
          rsnw_fall, rsnw_tmax, rhosnew, rhosmin, rhosmax, &
          windmin, drhosdwind, snwlvlfac, snw_growth_wet, drsnw_min, snwliq_max
@@ -163,7 +163,7 @@
         a_rapid_mode,   Rac_rapid_mode,  aspect_rapid_mode,             &
         dSdt_slow_mode, phi_c_slow_mode, phi_i_mushy,                   &
         floediam,       c_weld,         wavefrac_min_sig_ht,              &
-        critical_strain, critical_probability, mean_ln_slope, var_ln_const, icdr_timescale, &
+        straincrit,     critical_strain, critical_probability, mean_ln_slope, var_ln_const, icdr_timescale, &
         hfrazilmin,      weld_method,     wave_dep_welding,                &
         Tliquidus_max,   hi_min,                                          &
         tscale_pnd_drain
@@ -248,7 +248,7 @@
            vapor_flux_correction_out=vapor_flux_correction, &
            floediam_out=floediam, c_weld_out=c_weld, &
            wavefrac_min_sig_ht_out=wavefrac_min_sig_ht, &
-           critical_strain_out=critical_strain, &
+           straincrit_out=straincrit, critical_strain_out=critical_strain, &
            critical_probability_out=critical_probability, &
            mean_ln_slope_out=mean_ln_slope, var_ln_const_out=var_ln_const, &
            icdr_timescale_out=icdr_timescale, &
@@ -1068,7 +1068,7 @@
            apnd_sl_in=apnd_sl, tscale_pnd_drain_in=tscale_pnd_drain, &
            floediam_in=floediam, c_weld_in=c_weld, &
            wavefrac_min_sig_ht_in=wavefrac_min_sig_ht, &
-           critical_strain_in=critical_strain, &
+           straincrit_in=straincrit, critical_strain_in=critical_strain, &
            critical_probability_in=critical_probability, &
            mean_ln_slope_in=mean_ln_slope, var_ln_const_in=var_ln_const, &
            icdr_timescale_in=icdr_timescale, &

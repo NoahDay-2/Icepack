@@ -214,6 +214,7 @@ thermo_nml
    "", "``MU71``", "conductivity :cite:`Maykut71`", ""
    "``dSdt_slow_mode``", "real", "slow drainage strength parameter m/s/K", "-1.5e-7"
    "``floediam``", "real", "effective floe diameter for lateral melt in m", "300.0"
+   "``straincrit``", "real", "critical strain for wave fracture with the random-phase scheme", "3.0e-5"
    "``hfrazilmin``", "real", "min thickness of new frazil ice in m", "0.05"
    "``hi_min``", "real", "minimum ice thickness allowed for thermo in m", "0.01"
    "``kitd``", "``0``", "delta function ITD approximation", "1"

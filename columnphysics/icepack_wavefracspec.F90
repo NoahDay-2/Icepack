@@ -32,7 +32,7 @@
       use icepack_parameters, only: p01, p5, c0, c1, c2, c3, c4, c10
       use icepack_parameters, only: bignum, puny, gravit, pi, rhow, rhoi
       use icepack_parameters, only: wave_spec_type, wave_height_type
-      use icepack_parameters, only: wavefrac_min_sig_ht, critical_strain, &
+      use icepack_parameters, only: wavefrac_min_sig_ht, straincrit, critical_strain, &
          critical_probability, icdr_timescale
       use icepack_tracers, only: nt_fsd, ncat, nfsd
       use icepack_warnings, only: warnstr, icepack_warnings_add
@@ -45,7 +45,6 @@
 
       real (kind=dbl_kind), parameter  :: &
          swh_minval = 0.01_dbl_kind,  & ! minimum value of wave height (m)
-         straincrit = 3.e-5_dbl_kind, & ! critical strain
          D          = 1.e4_dbl_kind,  & ! domain size
          dx         = c1,             & ! domain spacing
          threshold  = c10               ! peak-finding threshold -

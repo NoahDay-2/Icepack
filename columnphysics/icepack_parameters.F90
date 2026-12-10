@@ -333,6 +333,7 @@
 
       real (kind=dbl_kind), public :: &
          wavefrac_min_sig_ht  = 0.001_dbl_kind,  & ! minimum wave height for surface reconstruction (m)
+         straincrit           = 3.00e-5_dbl_kind,& ! critical strain for the native random-phase scheme
          critical_strain      = 4.99e-5_dbl_kind,& ! critical strain threshold (Williams et al., 2013b)
          critical_probability = 0.57_dbl_kind,   & ! breaking probability threshold
          mean_ln_slope        = 0.5_dbl_kind,    & ! legacy ICDR input, retained for compatibility
@@ -616,7 +617,7 @@
          tfrz_option_in, kitd_in, kcatbound_in, hs0_in, frzpnd_in, &
          apnd_sl_in, saltflux_option_in, congel_freeze_in, &
          floeshape_in, c_weld_in, weld_conc_exponent_in, &
-         wavefrac_min_sig_ht_in, critical_strain_in, &
+         wavefrac_min_sig_ht_in, straincrit_in, critical_strain_in, &
          critical_probability_in, mean_ln_slope_in, var_ln_const_in, &
          weld_method_in, wave_spec_in, wave_dep_welding_in, &
          wave_spec_type_in, wave_height_type_in, nfreq_in, &
@@ -911,6 +912,7 @@
          c_weld_in, &         ! welding proportionality constant (m^-2 s^-1)
          weld_conc_exponent_in, & ! exponent of aice in the welding rate
          wavefrac_min_sig_ht_in, & ! minimum wave height for surface reconstruction (m)
+         straincrit_in, &     ! critical strain for the native random-phase scheme
          critical_strain_in, & ! critical strain threshold
          critical_probability_in, & ! breaking probability threshold
          mean_ln_slope_in, &  ! legacy ICDR input, retained for compatibility
@@ -1277,6 +1279,7 @@
       if (present(c_weld_in)            ) c_weld          = c_weld_in
       if (present(weld_conc_exponent_in)) weld_conc_exponent = weld_conc_exponent_in
       if (present(wavefrac_min_sig_ht_in)) wavefrac_min_sig_ht = wavefrac_min_sig_ht_in
+      if (present(straincrit_in)        ) straincrit      = straincrit_in
       if (present(critical_strain_in)   ) critical_strain = critical_strain_in
       if (present(critical_probability_in)) critical_probability = critical_probability_in
       if (present(mean_ln_slope_in)     ) mean_ln_slope   = mean_ln_slope_in
@@ -1657,7 +1660,7 @@
          tfrz_option_out, kitd_out, kcatbound_out, hs0_out, frzpnd_out, &
          apnd_sl_out, saltflux_option_out, congel_freeze_out, &
          floeshape_out, c_weld_out, weld_conc_exponent_out, &
-         wavefrac_min_sig_ht_out, critical_strain_out, &
+         wavefrac_min_sig_ht_out, straincrit_out, critical_strain_out, &
          critical_probability_out, mean_ln_slope_out, var_ln_const_out, &
          weld_method_out, wave_spec_out, wave_dep_welding_out, &
          wave_spec_type_out, wave_height_type_out, nfreq_out, &
@@ -1962,6 +1965,7 @@
          c_weld_out, &        ! welding proportionality constant (m^-2 s^-1)
          weld_conc_exponent_out, & ! exponent of aice in the welding rate
          wavefrac_min_sig_ht_out, & ! minimum wave height for surface reconstruction (m)
+         straincrit_out, &    ! critical strain for the native random-phase scheme
          critical_strain_out, & ! critical strain threshold
          critical_probability_out, & ! breaking probability threshold
          mean_ln_slope_out, &  ! legacy ICDR input, retained for compatibility
@@ -2360,6 +2364,7 @@
       if (present(c_weld_out)           ) c_weld_out      = c_weld
       if (present(weld_conc_exponent_out)) weld_conc_exponent_out = weld_conc_exponent
       if (present(wavefrac_min_sig_ht_out)) wavefrac_min_sig_ht_out = wavefrac_min_sig_ht
+      if (present(straincrit_out)      ) straincrit_out      = straincrit
       if (present(critical_strain_out) ) critical_strain_out = critical_strain
       if (present(critical_probability_out)) critical_probability_out = critical_probability
       if (present(mean_ln_slope_out)   ) mean_ln_slope_out = mean_ln_slope
@@ -2685,6 +2690,7 @@
         write(iounit,*) "  c_weld     = ", c_weld
         write(iounit,*) "  weld_conc_exponent = ", weld_conc_exponent
         write(iounit,*) "  wavefrac_min_sig_ht   = ", wavefrac_min_sig_ht
+        write(iounit,*) "  straincrit            = ", straincrit
         write(iounit,*) "  critical_strain       = ", critical_strain
         write(iounit,*) "  critical_probability  = ", critical_probability
         write(iounit,*) "  mean_ln_slope         = ", mean_ln_slope
