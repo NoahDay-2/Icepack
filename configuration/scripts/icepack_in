@@ -62,7 +62,7 @@
     straincrit         = 3.00e-5 ! critical strain for the native random-phase scheme
     critical_strain    = 4.99e-5
     critical_probability = 0.57
-    ! One unit of breakup exposure per hour; with the D90 breakup limit the
+    ! One unit of breakup exposure per hour; with the D90 breakup limit (ht15) the
     ! resulting FSD is insensitive to this value
     icdr_timescale     = 3600.0 ! seconds per unit of breakup exposure
     hfrazilmin        = 0.05d0
@@ -141,6 +141,7 @@
     oceanmixed_ice  = .true.
     wave_spec_type  = 'none'
     wave_height_type= 'none'
+    wave_frac_lognormal = 'ht15'
     restore_ocn     = .false.
     trestore        = 90
     sss_fixed       = 34.0

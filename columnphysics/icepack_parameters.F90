@@ -353,6 +353,7 @@
       character (len=char_len), public :: &
          wave_spec_type = 'constant' , &    ! 'none', 'profile', 'constant', 'random', or 'icdr'
          wave_height_type = 'internal', &   ! 'none', 'internal', 'coupled'
+         wave_frac_lognormal = 'ht15', &    ! reference model of the lognormal daughters: 'ht15' or 'wisib'
          weld_method = 'multiplicative'     ! 'multiplicative' or 'constant'
 
 !-----------------------------------------------------------------------
@@ -617,7 +618,7 @@
          wavefrac_min_sig_ht_in, straincrit_in, critical_strain_in, &
          critical_probability_in, mean_ln_slope_in, var_ln_const_in, &
          weld_method_in, wave_spec_in, wave_dep_welding_in, &
-         wave_spec_type_in, wave_height_type_in, nfreq_in, &
+         wave_spec_type_in, wave_height_type_in, wave_frac_lognormal_in, nfreq_in, &
          dpscale_in, rfracmin_in, rfracmax_in, pndaspect_in, hs1_in, hp1_in, &
          bgc_flux_type_in, z_tracers_in, scale_bgc_in, solve_zbgc_in, &
          modal_aero_in, use_macromolecules_in, restartbgc_in, skl_bgc_in, &
@@ -923,7 +924,8 @@
       character (len=*), intent(in), optional :: &
          weld_method_in,     & ! 'multiplicative' or 'constant'
          wave_spec_type_in,   & ! type of wave spectrum forcing
-         wave_height_type_in    ! type of wave height forcing
+         wave_height_type_in, & ! type of wave height forcing
+         wave_frac_lognormal_in ! reference model of the lognormal daughters
 
 !-----------------------------------------------------------------------
 ! Parameters for biogeochemistry
@@ -1287,6 +1289,7 @@
       if (present(wave_dep_welding_in)) wave_dep_welding = wave_dep_welding_in
       if (present(wave_spec_type_in)    ) wave_spec_type   = wave_spec_type_in
       if (present(wave_height_type_in)  ) wave_height_type = wave_height_type_in
+      if (present(wave_frac_lognormal_in)) wave_frac_lognormal = wave_frac_lognormal_in
       if (present(nfreq_in)             ) nfreq            = nfreq_in
       if (present(hs0_in)               ) hs0              = hs0_in
       if (present(frzpnd_in)            ) frzpnd           = frzpnd_in
@@ -1660,7 +1663,7 @@
          wavefrac_min_sig_ht_out, straincrit_out, critical_strain_out, &
          critical_probability_out, mean_ln_slope_out, var_ln_const_out, &
          weld_method_out, wave_spec_out, wave_dep_welding_out, &
-         wave_spec_type_out, wave_height_type_out, nfreq_out, &
+         wave_spec_type_out, wave_height_type_out, wave_frac_lognormal_out, nfreq_out, &
          dpscale_out, rfracmin_out, rfracmax_out, pndaspect_out, hs1_out, hp1_out, &
          bgc_flux_type_out, z_tracers_out, scale_bgc_out, solve_zbgc_out, &
          modal_aero_out, use_macromolecules_out, restartbgc_out, use_atm_dust_iron_out, &
@@ -1976,7 +1979,8 @@
       character (len=*), intent(out), optional :: &
          weld_method_out,    & ! 'multiplicative' or 'constant'
          wave_spec_type_out,   & !type of wave spectrum forcing
-         wave_height_type_out    ! type of wave height forcing
+         wave_height_type_out, & ! type of wave height forcing
+         wave_frac_lognormal_out ! reference model of the lognormal daughters
 
 !-----------------------------------------------------------------------
 ! Parameters for biogeochemistry
@@ -2372,6 +2376,7 @@
       if (present(wave_dep_welding_out)) wave_dep_welding_out = wave_dep_welding
       if (present(wave_spec_type_out)    ) wave_spec_type_out = wave_spec_type
       if (present(wave_height_type_out)  ) wave_height_type_out = wave_height_type
+      if (present(wave_frac_lognormal_out)) wave_frac_lognormal_out = wave_frac_lognormal
       if (present(nfreq_out)             ) nfreq_out        = nfreq
       if (present(hs0_out)               ) hs0_out          = hs0
       if (present(frzpnd_out)            ) frzpnd_out       = frzpnd
@@ -2698,6 +2703,7 @@
         write(iounit,*) "  wave_dep_welding = ", wave_dep_welding
         write(iounit,*) "  wave_spec_type = ", trim(wave_spec_type)
         write(iounit,*) "  wave_height_type = ", trim(wave_height_type)
+        write(iounit,*) "  wave_frac_lognormal = ", trim(wave_frac_lognormal)
         write(iounit,*) "  nfreq      = ", nfreq
         write(iounit,*) "  hs0        = ", hs0
         write(iounit,*) "  frzpnd     = ", trim(frzpnd)

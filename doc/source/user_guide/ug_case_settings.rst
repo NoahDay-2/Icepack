@@ -412,6 +412,8 @@ forcing_nml
    "``wave_height_type``", "``internal``", "significant wave heights are calculated by icepack from the wave_spectra", "``none``"
    "", "``none``", "No wave data provided, no wave-ice interactions", ""
    "", "``coupled``", "significant wave heights data provided from a coupled wave model, like WW3", ""
+   "``wave_frac_lognormal``", "``ht15``", "with ``wave_spec_type = 'icdr'``, lognormal daughter sizes fitted to the HT15 random-phase model", "``ht15``"
+   "", "``wisib``", "lognormal daughter sizes fitted to the wisib wave-scattering model (Mokus & Montiel, 2022)", ""
    "``ycycle``", "integer", "number of years in forcing data cycle", "1"
    "", "", "", ""
    

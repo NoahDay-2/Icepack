@@ -31,7 +31,8 @@
       use icepack_kinds
       use icepack_parameters, only: p01, p5, c0, c1, c2, c3, c4, c10
       use icepack_parameters, only: bignum, puny, gravit, pi, rhow, rhoi
-      use icepack_parameters, only: wave_spec_type, wave_height_type
+      use icepack_parameters, only: wave_spec_type, wave_height_type, &
+         lognormal_reference => wave_frac_lognormal ! namelist wave_frac_lognormal
       use icepack_parameters, only: wavefrac_min_sig_ht, straincrit, critical_strain, &
          critical_probability, icdr_timescale
       use icepack_tracers, only: nt_fsd, ncat, nfsd
@@ -818,7 +819,7 @@
          frac_local    ! fracturing histogram
 
       real (kind=dbl_kind), intent(out), optional :: &
-         diameter_limit ! 90th percentile of daughter diameter (m); smaller parents do not break
+         diameter_limit ! breakup limit on daughter diameter (m); smaller parents do not break
 
       ! local variables
 
@@ -854,8 +855,8 @@
          youngs_modulus = 5.5e9_dbl_kind, & ! Young's modulus (Williams et al., 2013b)
          poisson_ratio = 0.3_dbl_kind       ! Poisson's ratio (Williams et al., 2013b)
 
-      ! Coefficients fitted to offline HT15 results. The mean intercept
-      ! is fixed at zero and the low-forcing CV is fixed at one.
+      ! wave_frac_lognormal = 'ht15': coefficients fitted to offline HT15 results.
+      ! The mean intercept is fixed at zero and the low-forcing CV is fixed at one.
       real (kind=dbl_kind), parameter :: &
          a_mean = 0.5339650042369873_dbl_kind, & ! strong-forcing mean / strain wavelength
          c_mean = 19.576419439062704_dbl_kind, & ! amplitude of near-onset mean correction
@@ -863,7 +864,23 @@
          cv_inf = 0.3829872764530191_dbl_kind, & ! strong-forcing CV
          r_half = 3.6750547691612505_dbl_kind, & ! forcing at midpoint of CV transition
          hill_n = 5.990822253635682_dbl_kind,  & ! steepness of CV transition
-         limit_z = 1.2815515655446004_dbl_kind   ! standard normal deviate of the breakup limit (90th percentile)
+         limit_z_ht15 = 1.2815515655446004_dbl_kind ! breakup limit deviate (90th percentile)
+
+      ! wave_frac_lognormal = 'wisib': coefficients fitted to offline wisib results
+      ! (Mokus & Montiel, 2022; default search window). The mean diameter is
+      ! exp(ln_a_wisib) * L_c**b_wisib * forcing**c_wisib, with the flexural length
+      ! L_c = (flexural_rigidity / (rhow g))**(1/4), and the CV is constant.
+      ! The breakup limit is calibrated on wisib end states.
+      real (kind=dbl_kind), parameter :: &
+         ln_a_wisib = 1.40646534706022_dbl_kind,    & ! log of the mean prefactor (m**(1-b))
+         b_wisib    = 0.9864511804458874_dbl_kind,  & ! flexural-length exponent of the mean
+         c_wisib    = -0.38231983246864937_dbl_kind, & ! forcing exponent of the mean
+         cv_wisib   = 0.39028108567761577_dbl_kind, & ! CV of daughter diameter
+         limit_z_wisib = 3.5_dbl_kind                 ! breakup limit deviate
+
+      real (kind=dbl_kind) :: &
+         flexural_length, & ! (flexural_rigidity / (rhow g))**(1/4) (m)
+         limit_z            ! standard normal deviate of the breakup limit
 
       integer (kind=int_kind), parameter :: &
          first_daughter_bin = 2     ! first floe size category retained by the fit
@@ -929,9 +946,21 @@
       lam_strain = SUM( E_ice(:)**2 * spec_efreq(:)*dwavefreq(:) * lam_ice(:) ) / strain_variance
       forcing = c2*SQRT(strain_variance) / (critical_strain*SQRT(-c2/log(critical_probability)))
 
-      ! Convert floe diameter moments to radius moments: r = D / 2
-      mean_rad = a_mean * lam_strain * (c1 + c_mean * forcing**(-p_mean)) / c2
-      cv       = cv_inf + (c1 - cv_inf) / (c1 + (forcing / r_half)**hill_n)
+      ! Daughter diameter moments, converted to radius moments: r = D / 2
+      if (trim(lognormal_reference) == 'wisib') then
+         flexural_length = (flexural_rigidity / (rhow * gravit))**0.25_dbl_kind
+         mean_rad = exp(ln_a_wisib) * flexural_length**b_wisib * forcing**c_wisib / c2
+         cv       = cv_wisib
+         limit_z  = limit_z_wisib
+      elseif (trim(lognormal_reference) == 'ht15') then
+         mean_rad = a_mean * lam_strain * (c1 + c_mean * forcing**(-p_mean)) / c2
+         cv       = cv_inf + (c1 - cv_inf) / (c1 + (forcing / r_half)**hill_n)
+         limit_z  = limit_z_ht15
+      else
+         call icepack_warnings_add(subname//' ERROR: wave_frac_lognormal must be ht15 or wisib')
+         call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+         return
+      endif
       var_rad  = (cv * mean_rad)**2
 
       sigma2_ln = log(1.0 + var_rad / mean_rad**2)
