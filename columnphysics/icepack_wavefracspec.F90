@@ -373,9 +373,10 @@
                      ! cap ICDR sub-steps for accuracy and end exactly at dt
                      if (trim(wave_spec_type) .eq. 'icdr') &
                         subdt = MIN(subdt, icdr_max_subexposure*icdr_timescale, dt - elapsed_t)
-                     ! a category holding all the ice gives a zero sub-step, so stop
+                     ! guard against a zero sub-step. A category holding all the ice
+                     ! still breaks: its own sub-step limit is afsd/|d_afsd| > 0.
                      if (trim(wave_spec_type) .eq. 'icdr') then
-                        if (MAXVAL(afsd_tmp) >= c1-puny .or. subdt <= c0) EXIT
+                        if (subdt <= c0) EXIT
                      endif
 
                      ! update afsd
