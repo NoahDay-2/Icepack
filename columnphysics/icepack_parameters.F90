@@ -335,7 +335,7 @@
          critical_probability = 0.57_dbl_kind,   & ! breaking probability threshold
          mean_ln_slope        = 0.5_dbl_kind,    & ! legacy ICDR input, retained for compatibility
          var_ln_const         = 14.020389_dbl_kind, & ! legacy ICDR input, retained for compatibility
-         icdr_timescale       = 3600.0_dbl_kind ! seconds per unit of ICDR breakup exposure
+         wave_frac_timescale  = 3600.0_dbl_kind ! seconds per unit of breakup exposure (wave_spec_type = 'lognormal')
 
       real (kind=dbl_kind), public :: &
          floediam  = 300.0_dbl_kind   ! effective floe diameter for lateral melt (m)
@@ -351,7 +351,7 @@
          wave_dep_welding = .false. ! if true, limit welding by waves
 
       character (len=char_len), public :: &
-         wave_spec_type = 'constant' , &    ! 'none', 'profile', 'constant', 'random', or 'icdr'
+         wave_spec_type = 'constant' , &    ! 'none', 'profile', 'constant', 'random', or 'lognormal' ('icdr' is an alias)
          wave_height_type = 'internal', &   ! 'none', 'internal', 'coupled'
          wave_frac_lognormal = 'ht15', &    ! lognormal daughters: 'ht15', 'ht15_split' or 'wisib'
          weld_method = 'multiplicative'     ! 'multiplicative' or 'constant'
@@ -668,7 +668,7 @@
          ratio_chl2N_diatoms_in, ratio_chl2N_sp_in, ratio_chl2N_phaeo_in, &
          F_abs_chl_diatoms_in, F_abs_chl_sp_in, F_abs_chl_phaeo_in, &
          ratio_C2N_proteins_in, &
-         icdr_timescale_in)
+         wave_frac_timescale_in, icdr_timescale_in)
 
       !-----------------------------------------------------------------
       ! control settings
@@ -915,7 +915,8 @@
          critical_probability_in, & ! breaking probability threshold
          mean_ln_slope_in, &  ! legacy ICDR input, retained for compatibility
          var_ln_const_in, & ! legacy ICDR input, retained for compatibility
-         icdr_timescale_in       ! seconds per unit of ICDR breakup exposure
+         wave_frac_timescale_in, & ! seconds per unit of breakup exposure
+         icdr_timescale_in       ! deprecated alias of wave_frac_timescale_in
 
       logical (kind=log_kind), intent(in), optional :: &
          wave_spec_in, &              ! if true, use wave forcing
@@ -1283,11 +1284,13 @@
       if (present(critical_probability_in)) critical_probability = critical_probability_in
       if (present(mean_ln_slope_in)     ) mean_ln_slope   = mean_ln_slope_in
       if (present(var_ln_const_in)      ) var_ln_const    = var_ln_const_in
-      if (present(icdr_timescale_in)) icdr_timescale = icdr_timescale_in
+      if (present(icdr_timescale_in)) wave_frac_timescale = icdr_timescale_in  ! deprecated alias
+      if (present(wave_frac_timescale_in)) wave_frac_timescale = wave_frac_timescale_in
       if (present(weld_method_in)       ) weld_method     = weld_method_in
       if (present(wave_spec_in)         ) wave_spec        = wave_spec_in
       if (present(wave_dep_welding_in)) wave_dep_welding = wave_dep_welding_in
       if (present(wave_spec_type_in)    ) wave_spec_type   = wave_spec_type_in
+      if (trim(wave_spec_type) == 'icdr') wave_spec_type = 'lognormal'  ! deprecated alias
       if (present(wave_height_type_in)  ) wave_height_type = wave_height_type_in
       if (present(wave_frac_lognormal_in)) wave_frac_lognormal = wave_frac_lognormal_in
       if (present(nfreq_in)             ) nfreq            = nfreq_in
@@ -1712,7 +1715,7 @@
          ratio_chl2N_diatoms_out, ratio_chl2N_sp_out, ratio_chl2N_phaeo_out, &
          F_abs_chl_diatoms_out, F_abs_chl_sp_out, F_abs_chl_phaeo_out, &
          ratio_C2N_proteins_out, &
-         icdr_timescale_out)
+         wave_frac_timescale_out, icdr_timescale_out)
 
       !-----------------------------------------------------------------
       ! control settings
@@ -1970,7 +1973,8 @@
          critical_probability_out, & ! breaking probability threshold
          mean_ln_slope_out, &  ! legacy ICDR input, retained for compatibility
          var_ln_const_out, & ! legacy ICDR input, retained for compatibility
-         icdr_timescale_out       ! seconds per unit of ICDR breakup exposure
+         wave_frac_timescale_out, & ! seconds per unit of breakup exposure
+         icdr_timescale_out       ! deprecated alias of wave_frac_timescale_out
 
       logical (kind=log_kind), intent(out), optional :: &
          wave_spec_out, &             ! if true, use wave forcing
@@ -2370,7 +2374,8 @@
       if (present(critical_probability_out)) critical_probability_out = critical_probability
       if (present(mean_ln_slope_out)   ) mean_ln_slope_out = mean_ln_slope
       if (present(var_ln_const_out)    ) var_ln_const_out = var_ln_const
-      if (present(icdr_timescale_out)) icdr_timescale_out = icdr_timescale
+      if (present(icdr_timescale_out)) icdr_timescale_out = wave_frac_timescale  ! deprecated alias
+      if (present(wave_frac_timescale_out)) wave_frac_timescale_out = wave_frac_timescale
       if (present(weld_method_out)       ) weld_method_out = weld_method
       if (present(wave_spec_out)         ) wave_spec_out    = wave_spec
       if (present(wave_dep_welding_out)) wave_dep_welding_out = wave_dep_welding
@@ -2697,7 +2702,7 @@
         write(iounit,*) "  critical_probability  = ", critical_probability
         write(iounit,*) "  mean_ln_slope         = ", mean_ln_slope
         write(iounit,*) "  var_ln_const          = ", var_ln_const
-        write(iounit,*) "  icdr_timescale        = ", icdr_timescale
+        write(iounit,*) "  wave_frac_timescale   = ", wave_frac_timescale
         write(iounit,*) "  weld_method = ", trim(weld_method)
         write(iounit,*) "  wave_spec  = ", wave_spec
         write(iounit,*) "  wave_dep_welding = ", wave_dep_welding

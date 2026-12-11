@@ -103,7 +103,7 @@
          a_rapid_mode, Rac_rapid_mode, aspect_rapid_mode, dSdt_slow_mode, &
          phi_c_slow_mode, phi_i_mushy, kalg, emissivity, floediam, c_weld, &
          wavefrac_min_sig_ht, straincrit, critical_strain, critical_probability, mean_ln_slope, &
-         var_ln_const, icdr_timescale, hfrazilmin, &
+         var_ln_const, wave_frac_timescale, icdr_timescale, hfrazilmin, &
          rsnw_fall, rsnw_tmax, rhosnew, rhosmin, rhosmax, &
          windmin, drhosdwind, snwlvlfac, snw_growth_wet, drsnw_min, snwliq_max
 
@@ -163,7 +163,7 @@
         a_rapid_mode,   Rac_rapid_mode,  aspect_rapid_mode,             &
         dSdt_slow_mode, phi_c_slow_mode, phi_i_mushy,                   &
         floediam,       c_weld,         wavefrac_min_sig_ht,              &
-        straincrit,     critical_strain, critical_probability, mean_ln_slope, var_ln_const, icdr_timescale, &
+        straincrit,     critical_strain, critical_probability, mean_ln_slope, var_ln_const, wave_frac_timescale, icdr_timescale, &
         hfrazilmin,      weld_method,     wave_dep_welding,                &
         Tliquidus_max,   hi_min,                                          &
         tscale_pnd_drain
@@ -251,7 +251,7 @@
            straincrit_out=straincrit, critical_strain_out=critical_strain, &
            critical_probability_out=critical_probability, &
            mean_ln_slope_out=mean_ln_slope, var_ln_const_out=var_ln_const, &
-           icdr_timescale_out=icdr_timescale, &
+           wave_frac_timescale_out=wave_frac_timescale, &
            weld_method_out=weld_method, wave_dep_welding_out=wave_dep_welding, &
            hfrazilmin_out=hfrazilmin, &
            update_ocn_f_out = update_ocn_f, cpl_frazil_out = cpl_frazil, &
@@ -322,7 +322,8 @@
       oceanmixed_ice  = .false.   ! if true, use internal ocean mixed layer
       wave_spec_type  = 'none'    ! type of wave spectrum forcing
       wave_height_type= 'none'    ! type of wave height forcing
-      wave_frac_lognormal = 'ht15' ! reference model of the lognormal daughters (wave_spec_type = 'icdr')
+      wave_frac_lognormal = 'ht15' ! reference model of the lognormal daughters (wave_spec_type = 'lognormal')
+      icdr_timescale  = -c1        ! deprecated alias of wave_frac_timescale; used only if set
       ocn_data_format = 'bin'     ! file format ('bin'=binary or 'nc'=netcdf)
       ocn_data_type   = 'default' ! source of ocean forcing data
       ocn_data_file   = ' '       ! ocean forcing data file
@@ -705,6 +706,16 @@
          fbot_xfer_type = 'constant'
       endif
 
+      ! deprecated names: wave_spec_type = 'icdr' and icdr_timescale
+      if (trim(wave_spec_type) == 'icdr') then
+         write (nu_diag,*) 'WARNING: wave_spec_type = icdr is deprecated; using lognormal'
+         wave_spec_type = 'lognormal'
+      endif
+      if (icdr_timescale > c0) then
+         write (nu_diag,*) 'WARNING: icdr_timescale is deprecated; setting wave_frac_timescale = ', icdr_timescale
+         wave_frac_timescale = icdr_timescale
+      endif
+
       if (trim(wave_frac_lognormal) /= 'ht15' .and. trim(wave_frac_lognormal) /= 'ht15_split' .and. &
           trim(wave_frac_lognormal) /= 'wisib') then
          write (nu_diag,*) 'ERROR: wave_frac_lognormal must be ht15, ht15_split or wisib: ', &
@@ -884,8 +895,10 @@
          write(nu_diag,1010) ' wave_spec                 = ', wave_spec
          if (wave_spec) &
          write(nu_diag,1030) ' wave_spec_type            = ', trim(wave_spec_type)
-         if (wave_spec .and. trim(wave_spec_type) == 'icdr') &
+         if (wave_spec .and. trim(wave_spec_type) == 'lognormal') then
          write(nu_diag,1030) ' wave_frac_lognormal       = ', trim(wave_frac_lognormal)
+         write(nu_diag,1000) ' wave_frac_timescale       = ', wave_frac_timescale
+         endif
          write(nu_diag,1010) ' l_mpond_fresh             = ', l_mpond_fresh
          write(nu_diag,1005) ' ustar_min                 = ', ustar_min
          write(nu_diag,1005) ' hi_min                    = ', hi_min
@@ -1081,7 +1094,7 @@
            straincrit_in=straincrit, critical_strain_in=critical_strain, &
            critical_probability_in=critical_probability, &
            mean_ln_slope_in=mean_ln_slope, var_ln_const_in=var_ln_const, &
-           icdr_timescale_in=icdr_timescale, &
+           wave_frac_timescale_in=wave_frac_timescale, &
            weld_method_in=weld_method, wave_dep_welding_in=wave_dep_welding, &
            hfrazilmin_in=hfrazilmin, &
            ktherm_in=ktherm, calc_Tsfc_in=calc_Tsfc, &

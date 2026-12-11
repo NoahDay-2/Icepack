@@ -34,7 +34,7 @@
       use icepack_parameters, only: wave_spec_type, wave_height_type, &
          lognormal_reference => wave_frac_lognormal ! namelist wave_frac_lognormal
       use icepack_parameters, only: wavefrac_min_sig_ht, straincrit, critical_strain, &
-         critical_probability, icdr_timescale
+         critical_probability, wave_frac_timescale
       use icepack_tracers, only: nt_fsd, ncat, nfsd
       use icepack_warnings, only: warnstr, icepack_warnings_add
       use icepack_warnings, only: icepack_warnings_setabort,  icepack_warnings_aborted
@@ -250,14 +250,14 @@
 
       real (kind=dbl_kind) :: &
            local_sig_ht, &
-           diameter_limit, & ! ICDR: parents at or below this diameter do not break (m)
-           broken_fraction   ! ICDR: fraction of the breakable ice that fractures (b(r); 1 unless ht15_split)
+           diameter_limit, & ! lognormal breakup: parents at or below this diameter do not break (m)
+           broken_fraction   ! lognormal breakup: fraction of the breakable ice that fractures (b(r); 1 unless ht15_split)
 
       logical (kind=log_kind), dimension (nfsd) :: &
          breakable        ! parent floe size categories allowed to fracture
 
       real (kind=dbl_kind), parameter :: &
-         icdr_max_subexposure = 0.1_dbl_kind ! ICDR: largest sub-step, in units of breakup exposure
+         max_subexposure = 0.1_dbl_kind ! lognormal breakup: largest sub-step, in units of breakup exposure
 
       character(len=*),parameter :: &
          subname='(icepack_step_wavefracture)'
@@ -298,9 +298,9 @@
          ! calculate fracture histogram
          breakable(:) = .true.
          max_nsubt = 100
-         if (trim(wave_spec_type) .eq. 'icdr') then
-            if (icdr_timescale <= c0) then
-               call icepack_warnings_add(subname//' ERROR: icdr_timescale must be positive')
+         if (trim(wave_spec_type) .eq. 'lognormal') then
+            if (wave_frac_timescale <= c0) then
+               call icepack_warnings_add(subname//' ERROR: wave_frac_timescale must be positive')
                call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
                return
             endif
@@ -310,7 +310,7 @@
             ! parents no larger than the daughter limit do not break further
             breakable(:) = c2*floe_rad_c(:) > diameter_limit
             ! sub-steps are capped, so allow for their expected number
-            max_nsubt = 100 + ceiling(dt / (icdr_max_subexposure*icdr_timescale))
+            max_nsubt = 100 + ceiling(dt / (max_subexposure*wave_frac_timescale))
          else
             call wave_frac(nfreq, &
                            wavefreq, dwavefreq, &
@@ -356,10 +356,10 @@
 
                      ! calculate d_afsd using current afstd
                      d_afsd_tmp = get_dafsd_wave(afsd_tmp, fracture_hist, frac, breakable)
-                     ! ICDR rates are per unit of breakup exposure (icdr_timescale seconds)
-                     if (trim(wave_spec_type) .eq. 'icdr') &
-                        d_afsd_tmp = d_afsd_tmp * broken_fraction / icdr_timescale
-                     ! nothing left that can break, for example below the ICDR limit
+                     ! lognormal rates are per unit of breakup exposure (wave_frac_timescale seconds)
+                     if (trim(wave_spec_type) .eq. 'lognormal') &
+                        d_afsd_tmp = d_afsd_tmp * broken_fraction / wave_frac_timescale
+                     ! nothing left that can break, for example below the lognormal breakup limit
                      if (ALL(d_afsd_tmp == c0)) EXIT
 
                      ! check in case wave fracture struggles to converge
@@ -372,12 +372,12 @@
                      ! required timestep
                      subdt = get_subdt_fsd(afsd_tmp, d_afsd_tmp)
                      subdt = MIN(subdt, dt)
-                     ! cap ICDR sub-steps for accuracy and end exactly at dt
-                     if (trim(wave_spec_type) .eq. 'icdr') &
-                        subdt = MIN(subdt, icdr_max_subexposure*icdr_timescale, dt - elapsed_t)
+                     ! cap lognormal sub-steps for accuracy and end exactly at dt
+                     if (trim(wave_spec_type) .eq. 'lognormal') &
+                        subdt = MIN(subdt, max_subexposure*wave_frac_timescale, dt - elapsed_t)
                      ! guard against a zero sub-step. A category holding all the ice
                      ! still breaks: its own sub-step limit is afsd/|d_afsd| > 0.
-                     if (trim(wave_spec_type) .eq. 'icdr') then
+                     if (trim(wave_spec_type) .eq. 'lognormal') then
                         if (subdt <= c0) EXIT
                      endif
 
