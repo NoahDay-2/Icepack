@@ -250,7 +250,8 @@
 
       real (kind=dbl_kind) :: &
            local_sig_ht, &
-           diameter_limit   ! ICDR: parents at or below this diameter do not break (m)
+           diameter_limit, & ! ICDR: parents at or below this diameter do not break (m)
+           broken_fraction   ! ICDR: fraction of the breakable ice that fractures (b(r); 1 unless ht15_split)
 
       logical (kind=log_kind), dimension (nfsd) :: &
          breakable        ! parent floe size categories allowed to fracture
@@ -305,7 +306,7 @@
             endif
             call wave_frac_lognormal(nfreq, wave_spec_type, &
                            wavefreq, dwavefreq, &
-                           hbar, wave_spectrum, fracture_hist, diameter_limit)
+                           hbar, wave_spectrum, fracture_hist, diameter_limit, broken_fraction)
             ! parents no larger than the daughter limit do not break further
             breakable(:) = c2*floe_rad_c(:) > diameter_limit
             ! sub-steps are capped, so allow for their expected number
@@ -356,7 +357,8 @@
                      ! calculate d_afsd using current afstd
                      d_afsd_tmp = get_dafsd_wave(afsd_tmp, fracture_hist, frac, breakable)
                      ! ICDR rates are per unit of breakup exposure (icdr_timescale seconds)
-                     if (trim(wave_spec_type) .eq. 'icdr') d_afsd_tmp = d_afsd_tmp / icdr_timescale
+                     if (trim(wave_spec_type) .eq. 'icdr') &
+                        d_afsd_tmp = d_afsd_tmp * broken_fraction / icdr_timescale
                      ! nothing left that can break, for example below the ICDR limit
                      if (ALL(d_afsd_tmp == c0)) EXIT
 
@@ -799,7 +801,8 @@
 
       subroutine wave_frac_lognormal(nfreq, wave_spec_type, &
                            wavefreq, dwavefreq, &
-                           hbar, spec_efreq, frac_local, diameter_limit)
+                           hbar, spec_efreq, frac_local, diameter_limit, &
+                           broken_fraction)
 
       integer (kind=int_kind), intent(in) :: &
          nfreq         ! number of wave frequency categories
@@ -820,6 +823,10 @@
 
       real (kind=dbl_kind), intent(out), optional :: &
          diameter_limit ! breakup limit on daughter diameter (m); smaller parents do not break
+
+      real (kind=dbl_kind), intent(out), optional :: &
+         broken_fraction ! fraction of the breaking parent area that fractures per unit exposure
+                         ! (wave_frac_lognormal = 'ht15_split'; 1 otherwise)
 
       ! local variables
 
@@ -878,9 +885,25 @@
          cv_wisib   = 0.39028108567761577_dbl_kind, & ! CV of daughter diameter
          limit_z_wisib = 3.5_dbl_kind                 ! breakup limit deviate
 
+      ! wave_frac_lognormal = 'ht15_split': HT15 daughters split at 1.5 lambda_eps into
+      ! fragments and stretches the waves have not broken. Fragments are lognormal with
+      ! geometric mean a_split * lambda_eps and a constant sigma of ln d; the broken
+      ! fraction of the ice, b(r) = 1 / (1 + (r_b / (r - 1))**n_b), scales the breakup
+      ! rate; parents up to limit_lam_split * lambda_eps do not break. Fitted offline to
+      ! HT15 (fragment_cut.py, fragment_spread.py) and the limit calibrated against
+      ! event-by-event re-breaking (event_calibration.py).
+      real (kind=dbl_kind), parameter :: &
+         a_split     = 0.5120896174387327_dbl_kind, & ! fragment geometric mean / strain wavelength
+         sigma_split = 0.3978134166407309_dbl_kind, & ! sigma of ln(fragment diameter)
+         r_b_split   = 1.515554007333731_dbl_kind,  & ! forcing excess at which half the ice breaks
+         n_b_split   = 2.4011639946310654_dbl_kind, & ! steepness of the broken fraction
+         limit_lam_split = c2                          ! breakup limit / strain wavelength
+
       real (kind=dbl_kind) :: &
          flexural_length, & ! (flexural_rigidity / (rhow g))**(1/4) (m)
-         limit_z            ! standard normal deviate of the breakup limit
+         limit_z,         & ! standard normal deviate of the breakup limit
+         limit_lam,       & ! breakup limit / strain wavelength (used when > 0)
+         broken             ! broken fraction b(r)
 
       integer (kind=int_kind), parameter :: &
          first_daughter_bin = 2     ! first floe size category retained by the fit
@@ -933,6 +956,7 @@
       ! Initialise
       frac_local(:) = c0
       if (present(diameter_limit)) diameter_limit = c0
+      if (present(broken_fraction)) broken_fraction = c1
 
       ! Variance of strain field (eq. 9 of Williamset al., 2013a)
       strain_variance = SUM( E_ice(:)**2 * spec_efreq(:)*dwavefreq(:) )
@@ -947,7 +971,16 @@
       forcing = c2*SQRT(strain_variance) / (critical_strain*SQRT(-c2/log(critical_probability)))
 
       ! Daughter diameter moments, converted to radius moments: r = D / 2
-      if (trim(lognormal_reference) == 'wisib') then
+      limit_lam = c0
+      broken = c1
+      if (trim(lognormal_reference) == 'ht15_split') then
+         ! arithmetic mean and CV of the fragment lognormal (geometric mean a lambda_eps, sigma)
+         mean_rad  = a_split * lam_strain * exp(p5 * sigma_split**2) / c2
+         cv        = sqrt(exp(sigma_split**2) - c1)
+         limit_z   = c0
+         limit_lam = limit_lam_split
+         broken    = c1 / (c1 + (r_b_split / max(forcing - c1, puny))**n_b_split)
+      elseif (trim(lognormal_reference) == 'wisib') then
          flexural_length = (flexural_rigidity / (rhow * gravit))**0.25_dbl_kind
          mean_rad = exp(ln_a_wisib) * flexural_length**b_wisib * forcing**c_wisib / c2
          cv       = cv_wisib
@@ -957,7 +990,7 @@
          cv       = cv_inf + (c1 - cv_inf) / (c1 + (forcing / r_half)**hill_n)
          limit_z  = limit_z_ht15
       else
-         call icepack_warnings_add(subname//' ERROR: wave_frac_lognormal must be ht15 or wisib')
+         call icepack_warnings_add(subname//' ERROR: wave_frac_lognormal must be ht15, ht15_split or wisib')
          call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
          return
       endif
@@ -970,7 +1003,14 @@
       if (prob_sig_strain > critical_probability) then
         
          ! Daughter diameter below which floes do not break further
-         if (present(diameter_limit)) diameter_limit = c2 * exp(mu_ln + limit_z * sigma_ln)
+         if (present(diameter_limit)) then
+            if (limit_lam > c0) then
+               diameter_limit = limit_lam * lam_strain
+            else
+               diameter_limit = c2 * exp(mu_ln + limit_z * sigma_ln)
+            endif
+         endif
+         if (present(broken_fraction)) broken_fraction = broken
 
          ! Number PMF, integrating the PDF over each bin. The survival
          ! function avoids cancellation in the upper tail.

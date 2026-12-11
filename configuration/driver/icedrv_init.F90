@@ -705,8 +705,10 @@
          fbot_xfer_type = 'constant'
       endif
 
-      if (trim(wave_frac_lognormal) /= 'ht15' .and. trim(wave_frac_lognormal) /= 'wisib') then
-         write (nu_diag,*) 'ERROR: wave_frac_lognormal must be ht15 or wisib: ', trim(wave_frac_lognormal)
+      if (trim(wave_frac_lognormal) /= 'ht15' .and. trim(wave_frac_lognormal) /= 'ht15_split' .and. &
+          trim(wave_frac_lognormal) /= 'wisib') then
+         write (nu_diag,*) 'ERROR: wave_frac_lognormal must be ht15, ht15_split or wisib: ', &
+                           trim(wave_frac_lognormal)
          call icedrv_system_abort(file=__FILE__,line=__LINE__)
       endif
 

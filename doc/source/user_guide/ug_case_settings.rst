@@ -413,6 +413,7 @@ forcing_nml
    "", "``none``", "No wave data provided, no wave-ice interactions", ""
    "", "``coupled``", "significant wave heights data provided from a coupled wave model, like WW3", ""
    "``wave_frac_lognormal``", "``ht15``", "with ``wave_spec_type = 'icdr'``, lognormal daughter sizes fitted to the HT15 random-phase model", "``ht15``"
+   "", "``ht15_split``", "HT15 daughters split into fragments (lognormal, geometric mean 0.51 lambda_eps) and unbroken ice; the broken fraction b(r) scales the breakup rate and floes below 2 lambda_eps do not break", ""
    "", "``wisib``", "lognormal daughter sizes fitted to the wisib wave-scattering model (Mokus & Montiel, 2022)", ""
    "``ycycle``", "integer", "number of years in forcing data cycle", "1"
    "", "", "", ""

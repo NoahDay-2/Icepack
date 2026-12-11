@@ -353,7 +353,7 @@
       character (len=char_len), public :: &
          wave_spec_type = 'constant' , &    ! 'none', 'profile', 'constant', 'random', or 'icdr'
          wave_height_type = 'internal', &   ! 'none', 'internal', 'coupled'
-         wave_frac_lognormal = 'ht15', &    ! reference model of the lognormal daughters: 'ht15' or 'wisib'
+         wave_frac_lognormal = 'ht15', &    ! lognormal daughters: 'ht15', 'ht15_split' or 'wisib'
          weld_method = 'multiplicative'     ! 'multiplicative' or 'constant'
 
 !-----------------------------------------------------------------------
