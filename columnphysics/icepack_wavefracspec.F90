@@ -251,7 +251,7 @@
       real (kind=dbl_kind) :: &
            local_sig_ht, &
            diameter_limit, & ! lognormal breakup: parents at or below this diameter do not break (m)
-           broken_fraction   ! lognormal breakup: fraction of the breakable ice that fractures (b(r); 1 unless ht15_split)
+           broken_fraction   ! lognormal breakup: broken fraction b(r) (1 unless ht15_split or tr25_split)
 
       logical (kind=log_kind), dimension (nfsd) :: &
          breakable        ! parent floe size categories allowed to fracture
@@ -826,7 +826,7 @@
 
       real (kind=dbl_kind), intent(out), optional :: &
          broken_fraction ! fraction of the breaking parent area that fractures per unit exposure
-                         ! (wave_frac_lognormal = 'ht15_split'; 1 otherwise)
+                         ! (ht15_split and tr25_split; 1 otherwise)
 
       ! local variables
 
@@ -898,6 +898,20 @@
          r_b_split   = 1.515554007333731_dbl_kind,  & ! forcing excess at which half the ice breaks
          n_b_split   = 2.4011639946310654_dbl_kind, & ! steepness of the broken fraction
          limit_lam_split = c2                          ! breakup limit / strain wavelength
+
+      ! wave_frac_lognormal = 'tr25_split': the same split form fitted to the thin-elastic-plate
+      ! model of Tremblay & Roach (2025) on intact ice (Young's modulus youngs_modulus). Its
+      ! forcing r = E_s / E_c uses TR25's own onset, P_c = 0.04, so set critical_probability to
+      ! 0.04 (the driver warns otherwise). The limit comes from the same event calibration, but
+      ! for TR25 that calibration is poorly constrained (free floes keep breaking into pieces
+      ! whose size depends on the floe length, which a parent-independent redistribution cannot
+      ! represent), so treat the limit as provisional.
+      real (kind=dbl_kind), parameter :: &
+         a_tr25     = 0.4717784858031303_dbl_kind, & ! fragment geometric mean / strain wavelength
+         sigma_tr25 = 0.26592076837632567_dbl_kind, & ! sigma of ln(fragment diameter)
+         r_b_tr25   = 1.2570951360764293_dbl_kind, & ! forcing excess at which half the ice breaks
+         n_b_tr25   = 2.7706225098665245_dbl_kind, & ! steepness of the broken fraction
+         limit_lam_tr25 = 0.25_dbl_kind               ! breakup limit / strain wavelength
 
       real (kind=dbl_kind) :: &
          flexural_length, & ! (flexural_rigidity / (rhow g))**(1/4) (m)
@@ -980,6 +994,12 @@
          limit_z   = c0
          limit_lam = limit_lam_split
          broken    = c1 / (c1 + (r_b_split / max(forcing - c1, puny))**n_b_split)
+      elseif (trim(lognormal_reference) == 'tr25_split') then
+         mean_rad  = a_tr25 * lam_strain * exp(p5 * sigma_tr25**2) / c2
+         cv        = sqrt(exp(sigma_tr25**2) - c1)
+         limit_z   = c0
+         limit_lam = limit_lam_tr25
+         broken    = c1 / (c1 + (r_b_tr25 / max(forcing - c1, puny))**n_b_tr25)
       elseif (trim(lognormal_reference) == 'wisib') then
          flexural_length = (flexural_rigidity / (rhow * gravit))**0.25_dbl_kind
          mean_rad = exp(ln_a_wisib) * flexural_length**b_wisib * forcing**c_wisib / c2
@@ -990,7 +1010,7 @@
          cv       = cv_inf + (c1 - cv_inf) / (c1 + (forcing / r_half)**hill_n)
          limit_z  = limit_z_ht15
       else
-         call icepack_warnings_add(subname//' ERROR: wave_frac_lognormal must be ht15, ht15_split or wisib')
+         call icepack_warnings_add(subname//' ERROR: wave_frac_lognormal must be ht15_split, tr25_split, wisib or ht15')
          call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
          return
       endif

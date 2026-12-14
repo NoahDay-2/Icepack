@@ -140,7 +140,7 @@
     oceanmixed_ice  = .true.
     wave_spec_type  = 'none'
     wave_height_type= 'none'
-    wave_frac_lognormal = 'ht15'
+    wave_frac_lognormal = 'ht15_split'  ! 'ht15_split' (default), 'tr25_split' (also critical_probability = 0.04), 'wisib' or 'ht15'
     restore_ocn     = .false.
     trestore        = 90
     sss_fixed       = 34.0

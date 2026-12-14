@@ -322,7 +322,7 @@
       oceanmixed_ice  = .false.   ! if true, use internal ocean mixed layer
       wave_spec_type  = 'none'    ! type of wave spectrum forcing
       wave_height_type= 'none'    ! type of wave height forcing
-      wave_frac_lognormal = 'ht15' ! reference model of the lognormal daughters (wave_spec_type = 'lognormal')
+      wave_frac_lognormal = 'ht15_split' ! lognormal daughters: ht15_split, tr25_split, wisib or ht15 (wave_spec_type = 'lognormal')
       icdr_timescale  = -c1        ! deprecated alias of wave_frac_timescale; used only if set
       ocn_data_format = 'bin'     ! file format ('bin'=binary or 'nc'=netcdf)
       ocn_data_type   = 'default' ! source of ocean forcing data
@@ -717,10 +717,16 @@
       endif
 
       if (trim(wave_frac_lognormal) /= 'ht15' .and. trim(wave_frac_lognormal) /= 'ht15_split' .and. &
-          trim(wave_frac_lognormal) /= 'wisib') then
-         write (nu_diag,*) 'ERROR: wave_frac_lognormal must be ht15, ht15_split or wisib: ', &
+          trim(wave_frac_lognormal) /= 'tr25_split' .and. trim(wave_frac_lognormal) /= 'wisib') then
+         write (nu_diag,*) 'ERROR: wave_frac_lognormal must be ht15_split, tr25_split, wisib or ht15: ', &
                            trim(wave_frac_lognormal)
          call icedrv_system_abort(file=__FILE__,line=__LINE__)
+      endif
+      ! tr25_split defines its forcing with TR25's own onset, P_c = 0.04
+      if (trim(wave_spec_type) == 'lognormal' .and. trim(wave_frac_lognormal) == 'tr25_split' .and. &
+          abs(critical_probability - 0.04_dbl_kind) > 0.01_dbl_kind) then
+         write (nu_diag,*) 'WARNING: wave_frac_lognormal = tr25_split was fitted with critical_probability = 0.04'
+         write (nu_diag,*) 'WARNING: critical_probability is ', critical_probability
       endif
 
       wave_spec = .false.
