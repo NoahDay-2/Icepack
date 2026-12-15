@@ -348,7 +348,8 @@
 
       logical (kind=log_kind), public :: &
          wave_spec = .false., &       ! if true, use wave forcing
-         wave_dep_welding = .false. ! if true, limit welding by waves
+         wave_dep_welding = .false., & ! if true, limit welding by waves
+         weld_soft_gate = .false. ! if true, scale welding by 1 - broken fraction
 
       character (len=char_len), public :: &
          wave_spec_type = 'constant' , &    ! 'none', 'profile', 'constant', 'random', or 'lognormal' ('icdr' is an alias)
@@ -668,7 +669,7 @@
          ratio_chl2N_diatoms_in, ratio_chl2N_sp_in, ratio_chl2N_phaeo_in, &
          F_abs_chl_diatoms_in, F_abs_chl_sp_in, F_abs_chl_phaeo_in, &
          ratio_C2N_proteins_in, &
-         wave_frac_timescale_in, icdr_timescale_in)
+         wave_frac_timescale_in, icdr_timescale_in, weld_soft_gate_in)
 
       !-----------------------------------------------------------------
       ! control settings
@@ -920,7 +921,8 @@
 
       logical (kind=log_kind), intent(in), optional :: &
          wave_spec_in, &              ! if true, use wave forcing
-         wave_dep_welding_in     ! if true, limit welding by waves
+         wave_dep_welding_in, &  ! if true, limit welding by waves
+         weld_soft_gate_in        ! if true, scale welding by the unbroken fraction
 
       character (len=*), intent(in), optional :: &
          weld_method_in,     & ! 'multiplicative' or 'constant'
@@ -1289,6 +1291,7 @@
       if (present(weld_method_in)       ) weld_method     = weld_method_in
       if (present(wave_spec_in)         ) wave_spec        = wave_spec_in
       if (present(wave_dep_welding_in)) wave_dep_welding = wave_dep_welding_in
+      if (present(weld_soft_gate_in)) weld_soft_gate = weld_soft_gate_in
       if (present(wave_spec_type_in)    ) wave_spec_type   = wave_spec_type_in
       if (trim(wave_spec_type) == 'icdr') wave_spec_type = 'lognormal'  ! deprecated alias
       if (present(wave_height_type_in)  ) wave_height_type = wave_height_type_in
@@ -1715,7 +1718,7 @@
          ratio_chl2N_diatoms_out, ratio_chl2N_sp_out, ratio_chl2N_phaeo_out, &
          F_abs_chl_diatoms_out, F_abs_chl_sp_out, F_abs_chl_phaeo_out, &
          ratio_C2N_proteins_out, &
-         wave_frac_timescale_out, icdr_timescale_out)
+         wave_frac_timescale_out, icdr_timescale_out, weld_soft_gate_out)
 
       !-----------------------------------------------------------------
       ! control settings
@@ -1978,7 +1981,8 @@
 
       logical (kind=log_kind), intent(out), optional :: &
          wave_spec_out, &             ! if true, use wave forcing
-         wave_dep_welding_out    ! if true, limit welding by waves
+         wave_dep_welding_out, &  ! if true, limit welding by waves
+         weld_soft_gate_out       ! if true, scale welding by the unbroken fraction
 
       character (len=*), intent(out), optional :: &
          weld_method_out,    & ! 'multiplicative' or 'constant'
@@ -2379,6 +2383,7 @@
       if (present(weld_method_out)       ) weld_method_out = weld_method
       if (present(wave_spec_out)         ) wave_spec_out    = wave_spec
       if (present(wave_dep_welding_out)) wave_dep_welding_out = wave_dep_welding
+      if (present(weld_soft_gate_out)) weld_soft_gate_out = weld_soft_gate
       if (present(wave_spec_type_out)    ) wave_spec_type_out = wave_spec_type
       if (present(wave_height_type_out)  ) wave_height_type_out = wave_height_type
       if (present(wave_frac_lognormal_out)) wave_frac_lognormal_out = wave_frac_lognormal
@@ -2706,6 +2711,7 @@
         write(iounit,*) "  weld_method = ", trim(weld_method)
         write(iounit,*) "  wave_spec  = ", wave_spec
         write(iounit,*) "  wave_dep_welding = ", wave_dep_welding
+        write(iounit,*) "  weld_soft_gate = ", weld_soft_gate
         write(iounit,*) "  wave_spec_type = ", trim(wave_spec_type)
         write(iounit,*) "  wave_height_type = ", trim(wave_height_type)
         write(iounit,*) "  wave_frac_lognormal = ", trim(wave_frac_lognormal)

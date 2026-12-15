@@ -42,7 +42,7 @@
 
       implicit none
       private
-      public :: icepack_init_wave, icepack_step_wavefracture
+      public :: icepack_init_wave, icepack_step_wavefracture, icepack_wave_broken_fraction
 
       real (kind=dbl_kind), parameter  :: &
          swh_minval = 0.01_dbl_kind,  & ! minimum value of wave height (m)
@@ -798,6 +798,23 @@
 !    Ocean Modelling, 71, pp. 92–101, https://doi.org/10.1016/j.ocemod.2013.05.011
 !
 !  authors: 2026 Noah Day, UniMelb
+
+      subroutine icepack_wave_broken_fraction(wavefreq, dwavefreq, hbar, &
+                                              spectrum, wave_height, broken)
+      ! Use the fracture calculation and its wave-height/strain thresholds.
+      real(kind=dbl_kind), intent(in) :: wavefreq(:), dwavefreq(:), hbar, spectrum(:), wave_height
+      real(kind=dbl_kind), intent(out) :: broken
+      real(kind=dbl_kind) :: hist(nfsd), candidate
+
+      broken = c0
+      if (wave_height <= wavefrac_min_sig_ht) return
+      call wave_frac_lognormal(size(wavefreq), wave_spec_type, wavefreq, dwavefreq, &
+                               hbar, spectrum, hist, broken_fraction=candidate)
+      if (icepack_warnings_aborted()) return
+      if (maxval(hist) > puny) broken = max(c0, min(c1, candidate))
+      end subroutine icepack_wave_broken_fraction
+
+!=======================================================================
 
       subroutine wave_frac_lognormal(nfreq, wave_spec_type, &
                            wavefreq, dwavefreq, &

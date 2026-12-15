@@ -24,7 +24,7 @@
       use icepack_fsd, only: floe_rad_c, floe_binwidth
 
       use icepack_parameters, only: c0, c1, c2, c3, c4, c6, c10
-      use icepack_parameters, only: p001, p1, p333, p5, p666, puny, bignum
+      use icepack_parameters, only: p001, p01, p1, p333, p5, p666, puny, bignum
       use icepack_parameters, only: rhos, rhoi, Lfresh, ice_ref_salinity
       use icepack_parameters, only: phi_init, dsin0_frazil
       use icepack_parameters, only: Tliquidus_max
@@ -48,6 +48,8 @@
       use icepack_warnings, only: icepack_warnings_setabort, icepack_warnings_aborted
 
       use icepack_fsd, only: fsd_weld_thermo, icepack_cleanup_fsd,  get_subdt_fsd
+      use icepack_wavefracspec, only: icepack_wave_broken_fraction
+      use icepack_parameters, only: weld_soft_gate, wave_spec, wave_spec_type, wave_frac_lognormal
       use icepack_itd, only: reduce_area, cleanup_itd
       use icepack_itd, only: aggregate_area, shift_ice
       use icepack_itd, only: column_sum, column_conservation_check
@@ -1894,7 +1896,7 @@
                                      wavefreq,                    &
                                      d_afsd_latg,  d_afsd_newi,   &
                                      d_afsd_latm,  d_afsd_weld,   &
-                                     dpnd_melt)
+                                     dpnd_melt, dwavefreq)
 
       use icepack_parameters, only: icepack_init_parameters
 
@@ -1983,6 +1985,9 @@
       real(kind=dbl_kind), dimension(:), intent(in), optional :: &
          wavefreq       ! wave frequencies (s^-1)
 
+      real(kind=dbl_kind), dimension(:), intent(in), optional :: &
+         dwavefreq      ! wave frequency bin widths (s^-1)
+
       real (kind=dbl_kind), dimension(:), intent(out), optional :: &
                         ! change in floe size distribution (area)
          d_afsd_latg, & ! due to fsd lateral growth
@@ -1998,6 +2003,7 @@
          first_call = .true.   ! first call flag
 
       character(len=*),parameter :: subname='(icepack_step_therm2)'
+      real(kind=dbl_kind) :: weld_gate, broken_fraction
 
       !-----------------------------------------------------------------
       ! Check optional arguments and set local values
@@ -2130,14 +2136,42 @@
                          d_afsd_latm, dpnd_melt)
       if (icepack_warnings_aborted(subname)) return
 
-      ! Floe welding during freezing conditions
+      ! Floe welding during freezing conditions. The wave state is evaluated
+      ! here, independently of whether wave fracture has already been called.
       if (tr_fsd) then
+         weld_gate = c1
+         if (weld_soft_gate) then
+            if (.not. wave_spec .or. trim(wave_spec_type) /= 'lognormal' .or. &
+                (trim(wave_frac_lognormal) /= 'ht15_split' .and. &
+                 trim(wave_frac_lognormal) /= 'tr25_split')) then
+               call icepack_warnings_add(subname//' ERROR: weld_soft_gate requires wave_spec and a lognormal split scheme')
+               call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+               return
+            endif
+            if (.not. present(wave_sig_ht) .or. .not. present(wave_spectrum) .or. &
+                .not. present(wavefreq) .or. .not. present(dwavefreq)) then
+               call icepack_warnings_add(subname//' ERROR: weld_soft_gate requires wave height, spectrum and frequency widths')
+               call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+               return
+            endif
+            if (size(wavefreq) /= size(dwavefreq) .or. size(wavefreq) /= size(wave_spectrum)) then
+               call icepack_warnings_add(subname//' ERROR: inconsistent wave array sizes for weld_soft_gate')
+               call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+               return
+            endif
+            if (nfsd > 1 .and. sum(aicen) > p01 .and. sum(vicen) > c0) then
+               call icepack_wave_broken_fraction(wavefreq, dwavefreq, sum(vicen)/sum(aicen), &
+                                                wave_spectrum, wave_sig_ht, broken_fraction)
+               if (icepack_warnings_aborted(subname)) return
+               weld_gate = c1 - broken_fraction
+            endif
+         endif
          call fsd_weld_thermo (dt,    frzmlt, &
                                aicen, trcrn,  &
                                wave_sig_ht,           &
                                wave_spectrum,         &
                                wavefreq,              &
-                               d_afsd_weld)
+                               d_afsd_weld, weld_gate)
          if (icepack_warnings_aborted(subname)) return
       endif
 
