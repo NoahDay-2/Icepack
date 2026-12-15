@@ -942,7 +942,7 @@
          max_rate   , & ! maximum rate of change of afsdn (1/s)
          rate       , & ! rate of change of afsdn (1/s)
          safety_factor, & ! safety factor for subcycling
-         aice_fac   , & ! aicen**weld_conc_exponent, the concentration dependence
+         weld_rate_factor, & ! concentration and wave-gate multiplier for welding
          wave_sig_ht_local ! wave height value when optional argument is absent
 
       logical (kind=log_kind) :: &
@@ -986,9 +986,9 @@
              (SUM(afsdn(1:nfsd-1,n)) > puny)) then ! some ice in nfsd-1 categories
 
             ! Concentration dependence of the welding rate
-            aice_fac = aicen(n)**weld_conc_exponent
-            if (present(weld_gate)) aice_fac = aice_fac * max(c0, min(c1, weld_gate))
-            if (aice_fac <= c0) cycle
+            weld_rate_factor = aicen(n)**weld_conc_exponent
+            if (present(weld_gate)) weld_rate_factor = weld_rate_factor * max(c0, min(c1, weld_gate))
+            if (weld_rate_factor <= c0) cycle
 
             afsd_init(:) = afsdn(:,n)     ! save initial values
             afsd_tmp (:) = afsd_init(:)   ! work array
@@ -1025,9 +1025,9 @@
                         end if
 
                         if (i == j) then
-                           rate = 0.5_dbl_kind * kern * aice_fac * ni * ni
+                           rate = 0.5_dbl_kind * kern * weld_rate_factor * ni * ni
                         else
-                           rate = kern * aice_fac * ni * nj
+                           rate = kern * weld_rate_factor * ni * nj
                         end if
 
                         if (rate > max_rate) max_rate = rate
@@ -1045,7 +1045,7 @@
                else
                   nfsd_tmp = afsd_tmp/floe_area_c
                   WHERE (afsd_tmp > puny) &
-                     stability = nfsd_tmp/(c_weld*afsd_tmp*aice_fac)
+                     stability = nfsd_tmp/(c_weld*afsd_tmp*weld_rate_factor)
                   WHERE (stability < puny) stability = bignum
                   subdt = MINVAL(stability)
                   subdt = MIN(subdt, dt - elapsed_t)
@@ -1067,17 +1067,17 @@
                         end if
                         if (i == j) then
                            ! self-collision: area loss and gain include size factors
-                           loss(i) = loss(i) + kern * aice_fac * afsd_tmp(i)**2 &
+                           loss(i) = loss(i) + kern * weld_rate_factor * afsd_tmp(i)**2 &
                                         / floe_area_c(i)
-                           gain(k) = gain(k) + 0.5_dbl_kind * kern * aice_fac &
+                           gain(k) = gain(k) + 0.5_dbl_kind * kern * weld_rate_factor &
                                         * afsd_tmp(i)**2 * floe_area_c(k) / &
                                         floe_area_c(i)**2
                         else
-                           loss(i) = loss(i) + kern * aice_fac * afsd_tmp(i)*afsd_tmp(j) &
+                           loss(i) = loss(i) + kern * weld_rate_factor * afsd_tmp(i)*afsd_tmp(j) &
                                         / floe_area_c(j)
-                           loss(j) = loss(j) + kern * aice_fac * afsd_tmp(i)*afsd_tmp(j) &
+                           loss(j) = loss(j) + kern * weld_rate_factor * afsd_tmp(i)*afsd_tmp(j) &
                                         / floe_area_c(i)
-                           gain(k) = gain(k) + kern * aice_fac * afsd_tmp(i)*afsd_tmp(j) &
+                           gain(k) = gain(k) + kern * weld_rate_factor * afsd_tmp(i)*afsd_tmp(j) &
                                         * floe_area_c(k) / &
                                         (floe_area_c(i)*floe_area_c(j))
                         end if
@@ -1089,7 +1089,7 @@
                   do j = 1, nfsd ! consider all interaction partners
                      k = iweld_limited(i,j) ! product of i+j, capped by waves
                      if (k > i) then
-                        kern = c_weld * floe_area_c(i) * aice_fac
+                        kern = c_weld * floe_area_c(i) * weld_rate_factor
                         loss(i) = loss(i) + kern*afsd_tmp(i)*afsd_tmp(j)
                         gain(k) = gain(k) + kern*afsd_tmp(i)*afsd_tmp(j)
                      end if
