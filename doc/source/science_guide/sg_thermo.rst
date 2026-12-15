@@ -1974,6 +1974,25 @@ as the product of sensitivity studies to balance the climatological tendencies o
 wave fracture and welding. So that results do not vary as the number or range of 
 floe size categories varies, we fix this scaling coefficient, c_weld.
 
+An optional wave-dependent soft gate can be enabled with ``weld_soft_gate =
+.true.`` in ``thermo_nml``. For the lognormal ``ht15_split`` and
+``tr25_split`` fracture schemes it multiplies the welding tendency by
+:math:`1-b`, where :math:`b` is the broken fraction for the current wave
+forcing used by the fracture parameterisation. Below the fracture threshold
+or for negligible wave height, :math:`b=0` and welding has its full rate.
+The gate is evaluated once during thermodynamics using the local wave spectrum
+and mean ice thickness; welding and fracture retain their usual operator-split
+ordering. It does not replace the freezing and ice-concentration conditions.
+The default is false. The existing ``wave_dep_welding`` option instead limits
+the sizes of welding products; if both options are enabled, both apply.
+
+This option requires wave forcing, ``wave_spec_type='lognormal'``, a supported
+split scheme, and wave height, spectrum, frequencies and frequency-bin widths.
+Host models must pass the optional ``dwavefreq`` argument to
+``icepack_step_therm2`` when the gate is enabled. The constant-kernel
+coefficient has different units from the multiplicative-kernel coefficient;
+choose the coefficient appropriate for the selected method.
+
 If ``tr_fsd=false``, lateral melting is accomplished by multiplying the state variables by
 :math:`1-r_{side}`, where :math:`r_{side}` is the fraction of ice melted
 laterally :cite:`Maykut87,Steele92`, and adjusting the ice

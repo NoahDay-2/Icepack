@@ -536,7 +536,8 @@
                          d_afsd_newi=d_afsd_newi(i,:),                &
                          d_afsd_latm=d_afsd_latm(i,:),                &
                          d_afsd_weld=d_afsd_weld(i,:),                &
-                         dpnd_melt=dpnd_melt(i))
+                         dpnd_melt=dpnd_melt(i),                     &
+                         dwavefreq=dwavefreq(:))
 
          endif ! tmask
 

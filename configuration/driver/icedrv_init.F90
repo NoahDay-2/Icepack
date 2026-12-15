@@ -130,7 +130,7 @@
       integer (kind=int_kind) :: ntrcr
       logical (kind=log_kind) :: tr_iage, tr_FY, tr_lvl, tr_pond, tr_snow
       logical (kind=log_kind) :: tr_iso, tr_aero, tr_fsd
-      logical (kind=log_kind) :: tr_pond_lvl, tr_pond_topo, tr_pond_sealvl, wave_spec, wave_dep_welding
+      logical (kind=log_kind) :: tr_pond_lvl, tr_pond_topo, tr_pond_sealvl, wave_spec, wave_dep_welding, weld_soft_gate
       integer (kind=int_kind) :: nt_Tsfc, nt_sice, nt_qice, nt_qsno, nt_iage, nt_FY
       integer (kind=int_kind) :: nt_alvl, nt_vlvl, nt_apnd, nt_hpnd, nt_ipnd, &
                                  nt_smice, nt_smliq, nt_rhos, nt_rsnw, &
@@ -164,7 +164,7 @@
         dSdt_slow_mode, phi_c_slow_mode, phi_i_mushy,                   &
         floediam,       c_weld,         wavefrac_min_sig_ht,              &
         straincrit,     critical_strain, critical_probability, mean_ln_slope, var_ln_const, wave_frac_timescale, icdr_timescale, &
-        hfrazilmin,      weld_method,     wave_dep_welding,                &
+        hfrazilmin,      weld_method,     wave_dep_welding, weld_soft_gate,                &
         Tliquidus_max,   hi_min,                                          &
         tscale_pnd_drain
 
@@ -252,7 +252,7 @@
            critical_probability_out=critical_probability, &
            mean_ln_slope_out=mean_ln_slope, var_ln_const_out=var_ln_const, &
            wave_frac_timescale_out=wave_frac_timescale, &
-           weld_method_out=weld_method, wave_dep_welding_out=wave_dep_welding, &
+           weld_method_out=weld_method, wave_dep_welding_out=wave_dep_welding, weld_soft_gate_out=weld_soft_gate, &
            hfrazilmin_out=hfrazilmin, &
            update_ocn_f_out = update_ocn_f, cpl_frazil_out = cpl_frazil, &
            conduct_out=conduct, a_rapid_mode_out=a_rapid_mode, &
@@ -823,6 +823,7 @@
          write(nu_diag,1000) ' c_weld                    = ', c_weld
          write(nu_diag,1030) ' weld_method               = ', trim(weld_method)
          write(nu_diag,1010) ' wave_dep_welding     = ', wave_dep_welding
+         write(nu_diag,1010) ' weld_soft_gate       = ', weld_soft_gate
          write(nu_diag,1000) ' rfracmin                  = ', rfracmin
          write(nu_diag,1000) ' rfracmax                  = ', rfracmax
          if (tr_pond_lvl .or. tr_pond_sealvl) then
@@ -1101,7 +1102,7 @@
            critical_probability_in=critical_probability, &
            mean_ln_slope_in=mean_ln_slope, var_ln_const_in=var_ln_const, &
            wave_frac_timescale_in=wave_frac_timescale, &
-           weld_method_in=weld_method, wave_dep_welding_in=wave_dep_welding, &
+           weld_method_in=weld_method, wave_dep_welding_in=wave_dep_welding, weld_soft_gate_in=weld_soft_gate, &
            hfrazilmin_in=hfrazilmin, &
            ktherm_in=ktherm, calc_Tsfc_in=calc_Tsfc, &
            semi_implicit_Tsfc_in=semi_implicit_Tsfc, &

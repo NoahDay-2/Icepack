@@ -879,7 +879,7 @@
                                   wave_sig_ht,   &
                                   wave_spectrum, &
                                   wavefreq,      &
-                                  d_afsd_weld)
+                                  d_afsd_weld, weld_gate)
 
       real (kind=dbl_kind), intent(in) :: &
          dt             ! time step (s)
@@ -904,6 +904,8 @@
 
       real (kind=dbl_kind), dimension (:), intent(inout) :: &
          d_afsd_weld    ! change in fsd due to welding
+
+      real (kind=dbl_kind), intent(in), optional :: weld_gate ! factor in [0,1]
 
       ! local variables
       real (kind=dbl_kind), parameter :: &
@@ -985,6 +987,8 @@
 
             ! Concentration dependence of the welding rate
             aice_fac = aicen(n)**weld_conc_exponent
+            if (present(weld_gate)) aice_fac = aice_fac * max(c0, min(c1, weld_gate))
+            if (aice_fac <= c0) cycle
 
             afsd_init(:) = afsdn(:,n)     ! save initial values
             afsd_tmp (:) = afsd_init(:)   ! work array
