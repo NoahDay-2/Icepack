@@ -324,7 +324,7 @@
 
       real (kind=dbl_kind), public :: &
          floeshape = 0.66_dbl_kind, & ! constant from Rothrock 1984 (unitless)
-         c_weld    = 1.0e-6_dbl_kind ! welding proportionality constant (m^-2 s^-1)
+         c_weld    = 1.0e-6_dbl_kind ! welding coefficient (units depend on weld_method)
       real (kind=dbl_kind), public :: &
          weld_conc_exponent = c1     ! exponent of ice concentration in the floe welding rate
 
@@ -908,7 +908,7 @@
 
       real (kind=dbl_kind), intent(in), optional :: &
          floeshape_in, &      ! constant from Rothrock 1984 (unitless)
-         c_weld_in, &         ! welding proportionality constant (m^-2 s^-1)
+         c_weld_in, &         ! welding coefficient (units depend on weld_method)
          weld_conc_exponent_in, & ! exponent of aice in the welding rate
          wavefrac_min_sig_ht_in, & ! minimum wave height for surface reconstruction (m)
          straincrit_in, &     ! critical strain for the native random-phase scheme
@@ -1968,7 +1968,7 @@
 
       real (kind=dbl_kind), intent(out), optional :: &
          floeshape_out, &     ! constant from Rothrock 1984 (unitless)
-         c_weld_out, &        ! welding proportionality constant (m^-2 s^-1)
+         c_weld_out, &        ! welding coefficient (units depend on weld_method)
          weld_conc_exponent_out, & ! exponent of aice in the welding rate
          wavefrac_min_sig_ht_out, & ! minimum wave height for surface reconstruction (m)
          straincrit_out, &    ! critical strain for the native random-phase scheme
