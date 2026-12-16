@@ -1993,6 +1993,21 @@ Host models must pass the optional ``dwavefreq`` argument to
 coefficient has different units from the multiplicative-kernel coefficient;
 choose the coefficient appropriate for the selected method.
 
+The local constant and excluded-area welding methods use fixed-pivot
+redistribution in floe-number space. For products between representative bin
+areas this preserves floe area and product number. Products above the largest
+pivot are placed in the largest bin with area conserved, but their represented
+number is affected by the upper boundary. An adaptive Heun integration limits
+fractional floe-number loss and checks the predicted state; a failure to
+conserve area or an exceeded substep limit aborts the calculation. An optional
+``weld_substeps`` output from ``fsd_weld_thermo`` reports the total number of
+fixed-pivot substeps across thickness categories. The historical multiplicative
+method retains its existing implementation.
+
+The existing FSD cleanup is applied at the welding routine boundary: fractions
+below ``puny`` are cleared and the distribution is renormalized. This cleanup
+is not applied at each fixed-pivot substep.
+
 If ``tr_fsd=false``, lateral melting is accomplished by multiplying the state variables by
 :math:`1-r_{side}`, where :math:`r_{side}` is the fraction of ice melted
 laterally :cite:`Maykut87,Steele92`, and adjusting the ice

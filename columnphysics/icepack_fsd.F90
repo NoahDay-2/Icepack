@@ -879,7 +879,7 @@
                                   wave_sig_ht,   &
                                   wave_spectrum, &
                                   wavefreq,      &
-                                  d_afsd_weld, weld_gate)
+                                  d_afsd_weld, weld_gate, weld_substeps)
 
       real (kind=dbl_kind), intent(in) :: &
          dt             ! time step (s)
@@ -906,6 +906,7 @@
          d_afsd_weld    ! change in fsd due to welding
 
       real (kind=dbl_kind), intent(in), optional :: weld_gate ! factor in [0,1]
+      integer (kind=int_kind), intent(out), optional :: weld_substeps ! total fixed-pivot substeps
 
       ! local variables
       real (kind=dbl_kind), parameter :: &
@@ -916,7 +917,8 @@
       integer (kind=int_kind) :: &
         n           , & ! thickness category index
         k, i, j     , & ! floe size category indices
-        new_size        ! maximum floe size category allowed by waves
+        new_size,   &   ! maximum floe size category allowed by waves
+        category_substeps ! fixed-pivot substeps for this thickness category
 
       real (kind=dbl_kind), dimension(nfsd,ncat) :: &
          afsdn          ! floe size distribution tracer
@@ -938,10 +940,6 @@
          kern       , & ! kernel
          subdt      , & ! subcycling time step for stability (s)
          elapsed_t  , & ! elapsed subcycling time
-         ni, nj     , & ! number density of floes in categories i and j
-         max_rate   , & ! maximum rate of change of afsdn (1/s)
-         rate       , & ! rate of change of afsdn (1/s)
-         safety_factor, & ! safety factor for subcycling
          weld_rate_factor, & ! concentration and wave-gate multiplier for welding
          wave_sig_ht_local ! wave height value when optional argument is absent
 
@@ -950,12 +948,11 @@
 
       character(len=*), parameter :: subname='(fsd_weld_thermo)'
 
-      safety_factor = 0.02_dbl_kind
-
       afsdn  (:,:) = c0
       afsd_init(:) = c0
       stability    = c0
       d_afsd_weld (:)   = c0
+      if (present(weld_substeps)) weld_substeps = 0
       d_afsdn_weld(:,:) = c0
 
       wave_sig_ht_local = c0
@@ -976,6 +973,7 @@
       do n = 1, ncat
 
          afsdn(:,n) = trcrn(nt_fsd:nt_fsd+nfsd-1,n)
+         ! Use the existing FSD cleanup at the routine boundary for all methods.
          call icepack_cleanup_fsdn (afsdn(:,n))
          if (icepack_warnings_aborted(subname)) return
 
@@ -988,12 +986,28 @@
             ! Concentration dependence of the welding rate
             weld_rate_factor = aicen(n)**weld_conc_exponent
             if (present(weld_gate)) weld_rate_factor = weld_rate_factor * max(c0, min(c1, weld_gate))
-            if (weld_rate_factor <= c0) cycle
-
             afsd_init(:) = afsdn(:,n)     ! save initial values
             afsd_tmp (:) = afsd_init(:)   ! work array
 
-            ! in case of minor numerical errors
+            ! Conservative fixed-pivot treatment for the constant and excluded-area
+            ! kernels. Keep the historical multiplicative branch unchanged.
+            if (trim(weld_method) == 'constant' .or. trim(weld_method) == 'excluded_area') then
+               if (weld_rate_factor > c0 .and. c_weld > c0) then
+                  call weld_fixed_pivot(dt, weld_rate_factor, new_size, afsd_tmp, category_substeps)
+                  if (icepack_warnings_aborted(subname)) return
+                  if (present(weld_substeps)) weld_substeps = weld_substeps + category_substeps
+               endif
+               afsdn(:,n) = afsd_tmp(:)
+               call icepack_cleanup_fsdn (afsdn(:,n))
+               if (icepack_warnings_aborted(subname)) return
+               trcrn(nt_fsd:nt_fsd+nfsd-1,n) = afsdn(:,n)
+               d_afsdn_weld(:,n) = afsdn(:,n) - afsd_init(:)
+               cycle
+            endif
+
+            if (weld_rate_factor <= c0 .or. c_weld <= c0) cycle
+
+            ! Historical cleanup for the multiplicative method.
             WHERE(afsd_tmp < puny) afsd_tmp = c0
             afsd_tmp = afsd_tmp/SUM(afsd_tmp)
 
@@ -1001,101 +1015,25 @@
             elapsed_t = c0
             DO WHILE (elapsed_t < dt)
 
-               ! calculate sub timestep
-               if (trim(weld_method) == 'constant' .or. &
-                   trim(weld_method) == 'excluded_area') then
-                  max_rate = c0
-
-                  do i = 1, nfsd
-                     if (afsd_tmp(i) < puny) cycle
-                     do j = i, nfsd
-                        if (afsd_tmp(j) < puny) cycle
-                        k = iweld_limited(i,j)
-                        if (k <= i) cycle
-
-                        ! number density in each size category within this thickness class
-                        ni = afsd_tmp(i) / floe_area_c(i)
-                        nj = afsd_tmp(j) / floe_area_c(j)
-
-                        ! collision kernel, in floe-number space, scaled by ice area
-                        if (trim(weld_method) == 'excluded_area') then
-                           kern = weld_kernel_exc(i,j)
-                        else
-                           kern = c_weld
-                        end if
-
-                        if (i == j) then
-                           rate = 0.5_dbl_kind * kern * weld_rate_factor * ni * ni
-                        else
-                           rate = kern * weld_rate_factor * ni * nj
-                        end if
-
-                        if (rate > max_rate) max_rate = rate
-
-                     end do
-                  end do
-                  if (max_rate > puny) then
-                     subdt = safety_factor / max_rate
-                  else
-                     subdt = dt
-                  end if
-
-                  ! do not exceed remaining time
-                  subdt = MIN(subdt, dt - elapsed_t)
-               else
-                  nfsd_tmp = afsd_tmp/floe_area_c
-                  WHERE (afsd_tmp > puny) &
-                     stability = nfsd_tmp/(c_weld*afsd_tmp*weld_rate_factor)
-                  WHERE (stability < puny) stability = bignum
-                  subdt = MINVAL(stability)
-                  subdt = MIN(subdt, dt - elapsed_t)
-               end if
-
+               ! Historical multiplicative method and timestep, retained for
+               ! compatibility with existing runs.
+               nfsd_tmp = afsd_tmp/floe_area_c
+               WHERE (afsd_tmp > puny) &
+                  stability = nfsd_tmp/(c_weld*afsd_tmp*weld_rate_factor)
+               WHERE (stability < puny) stability = bignum
+               subdt = MIN(MINVAL(stability), dt - elapsed_t)
                loss(:) = c0
                gain(:) = c0
-
-               if (trim(weld_method) == 'constant' .or. &
-                   trim(weld_method) == 'excluded_area') then
-                  do i = 1, nfsd ! consider loss from this category
-                  do j = i, nfsd ! consider all interaction partners
-                     k = iweld_limited(i,j) ! product of i+j, capped by waves
-                     if (k > i) then
-                        if (trim(weld_method) == 'excluded_area') then
-                           kern = weld_kernel_exc(i,j)
-                        else
-                           kern = c_weld
-                        end if
-                        if (i == j) then
-                           ! self-collision: area loss and gain include size factors
-                           loss(i) = loss(i) + kern * weld_rate_factor * afsd_tmp(i)**2 &
-                                        / floe_area_c(i)
-                           gain(k) = gain(k) + 0.5_dbl_kind * kern * weld_rate_factor &
-                                        * afsd_tmp(i)**2 * floe_area_c(k) / &
-                                        floe_area_c(i)**2
-                        else
-                           loss(i) = loss(i) + kern * weld_rate_factor * afsd_tmp(i)*afsd_tmp(j) &
-                                        / floe_area_c(j)
-                           loss(j) = loss(j) + kern * weld_rate_factor * afsd_tmp(i)*afsd_tmp(j) &
-                                        / floe_area_c(i)
-                           gain(k) = gain(k) + kern * weld_rate_factor * afsd_tmp(i)*afsd_tmp(j) &
-                                        * floe_area_c(k) / &
-                                        (floe_area_c(i)*floe_area_c(j))
-                        end if
-                     end if
-                  end do
-                  end do
-               else
-                  do i = 1, nfsd ! consider loss from this category
-                  do j = 1, nfsd ! consider all interaction partners
-                     k = iweld_limited(i,j) ! product of i+j, capped by waves
+               do i = 1, nfsd
+                  do j = 1, nfsd
+                     k = iweld_limited(i,j)
                      if (k > i) then
                         kern = c_weld * floe_area_c(i) * weld_rate_factor
                         loss(i) = loss(i) + kern*afsd_tmp(i)*afsd_tmp(j)
                         gain(k) = gain(k) + kern*afsd_tmp(i)*afsd_tmp(j)
-                     end if
-                  end do
-                  end do
-               end if
+                     endif
+                  enddo
+               enddo
 
                ! does largest category lose?
 !               if (loss(nfsd) > puny) stop 'weld, largest cat losing'
@@ -1137,6 +1075,128 @@
       end do    ! k
 
       end subroutine fsd_weld_thermo
+
+!=======================================================================
+! Conservative constant/excluded-area coagulation on representative areas.
+! Above the top pivot, product number is adjusted to conserve area.
+! If wave-dependent growth imposes a smaller cap, pairs whose product would
+! exceed that pivot are suppressed rather than depositing beyond the cap.
+
+      subroutine weld_fixed_pivot(dt, factor, max_bin, afsd, nsub)
+      real(kind=dbl_kind), intent(in) :: dt, factor
+      integer(kind=int_kind), intent(in) :: max_bin
+      real(kind=dbl_kind), intent(inout) :: afsd(nfsd)
+      integer(kind=int_kind), intent(out) :: nsub
+      real(kind=dbl_kind), parameter :: safety = 0.1_dbl_kind
+      integer(kind=int_kind), parameter :: max_substeps = 1000000
+      integer(kind=int_kind) :: i, j, k, retries
+      integer(kind=int_kind) :: lower(nfsd,nfsd)
+      real(kind=dbl_kind) :: weight(nfsd,nfsd), product, elapsed, subdt, maxrate, total
+      real(kind=dbl_kind) :: number(nfsd), predicted(nfsd), rhs1(nfsd), rhs2(nfsd)
+      character(len=*), parameter :: subname='(weld_fixed_pivot)'
+
+      lower = 0
+      weight = c0
+      do i = 1, nfsd
+         do j = i, nfsd
+            product = floe_area_c(i) + floe_area_c(j)
+            if (max_bin < nfsd .and. product > floe_area_c(max_bin)) cycle
+            if (i == nfsd .and. j == nfsd) cycle ! top-bin self-welding is a no-op
+            if (product >= floe_area_c(nfsd)) then
+               lower(i,j) = nfsd
+               weight(i,j) = product / floe_area_c(nfsd)
+            else
+               do k = 1, nfsd-1
+                  if (product >= floe_area_c(k) .and. product < floe_area_c(k+1)) then
+                     lower(i,j) = k
+                     weight(i,j) = (floe_area_c(k+1)-product) / (floe_area_c(k+1)-floe_area_c(k))
+                     exit
+                  endif
+               enddo
+            endif
+         enddo
+      enddo
+
+      if (minval(afsd) < -1.e-14_dbl_kind) then
+         call icepack_warnings_add(subname//' ERROR: negative input area fraction')
+         call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+         return
+      endif
+      total = sum(afsd)
+      number = max(c0, afsd) / floe_area_c
+      elapsed = c0
+      nsub = 0
+      do while (elapsed < dt)
+         call weld_fixed_pivot_rhs(number, factor, lower, weight, rhs1, maxrate)
+         if (maxrate <= c0) exit
+         subdt = min(dt-elapsed, safety/maxrate)
+         if (subdt <= c0 .or. elapsed + subdt <= elapsed .or. nsub >= max_substeps) then
+            call icepack_warnings_add(subname//' ERROR: fixed-pivot welding exceeded its substep limit')
+            call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+            return
+         endif
+         ! Newly populated bins can have larger loss rates than the starting
+         ! state. Reduce the trial step until the predictor is stable as well.
+         retries = 0
+         do
+            predicted = max(c0, number + subdt*rhs1)
+            call weld_fixed_pivot_rhs(predicted, factor, lower, weight, rhs2, maxrate)
+            if (subdt*maxrate <= safety*(c1 + 1.e-12_dbl_kind)) exit
+            subdt = p5*subdt
+            retries = retries + 1
+            if (retries > 50 .or. elapsed + subdt <= elapsed) then
+               call icepack_warnings_add(subname//' ERROR: fixed-pivot timestep could not be resolved')
+               call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+               return
+            endif
+         enddo
+         number = number + p5*subdt*(rhs1+rhs2)
+         if (minval(number) < -1.e-14_dbl_kind*maxval(number)) then
+            call icepack_warnings_add(subname//' ERROR: negative floe number')
+            call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+            return
+         endif
+         number = max(c0, number)
+         elapsed = elapsed + subdt
+         nsub = nsub + 1
+      enddo
+      afsd = number * floe_area_c
+      if (abs(sum(afsd)-total) > 1.e-12_dbl_kind*max(total,c1)) then
+         call icepack_warnings_add(subname//' ERROR: fixed-pivot welding failed to conserve area')
+         call icepack_warnings_setabort(.true.,__FILE__,__LINE__)
+      endif
+      end subroutine weld_fixed_pivot
+
+      subroutine weld_fixed_pivot_rhs(number, factor, lower, weight, tendency, maxrate)
+      real(kind=dbl_kind), intent(in) :: number(nfsd), factor, weight(nfsd,nfsd)
+      integer(kind=int_kind), intent(in) :: lower(nfsd,nfsd)
+      real(kind=dbl_kind), intent(out) :: tendency(nfsd), maxrate
+      real(kind=dbl_kind) :: fractional_loss(nfsd), kern, pair
+      integer(kind=int_kind) :: i, j, k
+      tendency = c0
+      fractional_loss = c0
+      do i = 1, nfsd
+         do j = i, nfsd
+            k = lower(i,j)
+            if (k == 0) cycle
+            if (trim(weld_method) == 'constant') then
+               kern = c_weld * factor
+            else
+               kern = weld_kernel_exc(i,j) * factor
+            endif
+            fractional_loss(i) = fractional_loss(i) + kern*number(j)
+            if (j /= i) fractional_loss(j) = fractional_loss(j) + kern*number(i)
+            pair = kern*number(i)*number(j)
+            if (i == j) pair = p5*pair
+            tendency(i) = tendency(i) - pair
+            tendency(j) = tendency(j) - pair
+            tendency(k) = tendency(k) + pair*weight(i,j)
+            if (k < nfsd) tendency(k+1) = tendency(k+1) + pair*(c1-weight(i,j))
+         enddo
+      enddo
+      ! Empty bins do not constrain the fractional-loss timestep.
+      maxrate = maxval(fractional_loss, mask=number > c0)
+      end subroutine weld_fixed_pivot_rhs
 
 !=======================================================================
 !
