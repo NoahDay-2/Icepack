@@ -331,7 +331,7 @@
       real (kind=dbl_kind), public :: &
          wavefrac_min_sig_ht  = 0.001_dbl_kind,  & ! minimum wave height for surface reconstruction (m)
          straincrit           = 3.00e-5_dbl_kind,& ! critical strain for the native random-phase scheme
-         critical_strain      = 4.99e-5_dbl_kind,& ! critical strain threshold (Williams et al., 2013b)
+         critical_strain      = 3.00e-5_dbl_kind,& ! critical strain threshold (Horvat & Tziperman, 2015; Williams et al., 2013b use 4.99e-5)
          critical_probability = 0.57_dbl_kind,   & ! breaking probability threshold
          mean_ln_slope        = 0.5_dbl_kind,    & ! legacy ICDR input, retained for compatibility
          var_ln_const         = 14.020389_dbl_kind, & ! legacy ICDR input, retained for compatibility
