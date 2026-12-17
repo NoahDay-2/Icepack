@@ -1896,7 +1896,8 @@
                                      wavefreq,                    &
                                      d_afsd_latg,  d_afsd_newi,   &
                                      d_afsd_latm,  d_afsd_weld,   &
-                                     dpnd_melt, dwavefreq)
+                                     dpnd_melt, dwavefreq,        &
+                                     weld_broken_frac)
 
       use icepack_parameters, only: icepack_init_parameters
 
@@ -1994,6 +1995,9 @@
          d_afsd_newi, & ! new ice formation
          d_afsd_latm, & ! lateral melt
          d_afsd_weld    ! welding
+
+      real (kind=dbl_kind), intent(out), optional :: &
+         weld_broken_frac ! wave-broken fraction used by weld_soft_gate (0 if gate off)
 
 !autodocument_end
 
@@ -2140,6 +2144,7 @@
       ! here, independently of whether wave fracture has already been called.
       if (tr_fsd) then
          weld_gate = c1
+         broken_fraction = c0
          if (weld_soft_gate) then
             if (.not. wave_spec .or. trim(wave_spec_type) /= 'lognormal' .or. &
                 (trim(wave_frac_lognormal) /= 'ht15_split' .and. &
@@ -2166,6 +2171,7 @@
                weld_gate = c1 - broken_fraction
             endif
          endif
+         if (present(weld_broken_frac)) weld_broken_frac = broken_fraction
          call fsd_weld_thermo (dt,    frzmlt, &
                                aicen, trcrn,  &
                                wave_sig_ht,           &
